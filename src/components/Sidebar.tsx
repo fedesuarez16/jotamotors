@@ -74,6 +74,20 @@ const IconSeguimientos = () => (
   </svg>
 );
 
+const IconTaller = () => (
+  <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z" />
+  </svg>
+);
+
+const IconPlusCircle = () => (
+  <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <circle cx="12" cy="12" r="10" />
+    <line x1="12" y1="8" x2="12" y2="16" />
+    <line x1="8" y1="12" x2="16" y2="12" />
+  </svg>
+);
+
 const items: NavItem[] = [
   { href: "/", label: "Leads", icon: <IconLeads /> },
   { href: "/chats", label: "Chats", icon: <IconChats /> },
@@ -83,6 +97,13 @@ const items: NavItem[] = [
   { href: "/envios", label: "Envíos", icon: <IconEnvios /> },
   { href: "/seguimientos", label: "Seguimientos", icon: <IconSeguimientos /> },
   { href: "/graficos", label: "Gráficos", icon: <IconGraficos /> },
+  { href: "/taller", label: "Taller", icon: <IconTaller /> },
+];
+
+// El mecánico sólo ve el módulo Taller (el middleware bloquea el resto).
+const itemsMecanico: NavItem[] = [
+  { href: "/taller/mecanico", label: "Mis tareas", icon: <IconTaller /> },
+  { href: "/taller/ingreso/nuevo", label: "Nuevo ingreso", icon: <IconPlusCircle /> },
 ];
 
 function isActive(pathname: string, href: string): boolean {
@@ -93,7 +114,7 @@ function isActive(pathname: string, href: string): boolean {
 // En mobile la sidebar es un drawer; el Topbar lo abre disparando este evento.
 export const TOGGLE_SIDEBAR_EVENT = "jm:toggle-sidebar";
 
-export function Sidebar() {
+export function Sidebar({ rol = "admin" }: { rol?: "admin" | "mecanico" }) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
 
@@ -107,6 +128,8 @@ export function Sidebar() {
   useEffect(() => setOpen(false), [pathname]);
 
   if (pathname === "/login") return null;
+
+  const navItems = rol === "mecanico" ? itemsMecanico : items;
 
   return (
     <>
@@ -123,7 +146,7 @@ export function Sidebar() {
       }`}
     >
       <div className="px-5 pb-5 pt-6">
-        <Link href="/" className="flex items-center gap-3">
+        <Link href={rol === "mecanico" ? "/taller/mecanico" : "/"} className="flex items-center gap-3">
           <div className="relative h-11 w-11 shrink-0 overflow-hidden rounded-xl ring-1 ring-white/10">
             <Image
               src="/logo-jotamotors.jpeg"
@@ -150,7 +173,7 @@ export function Sidebar() {
         <p className="mb-2 px-3 text-[10px] font-semibold uppercase tracking-[0.16em] text-zinc-600">
           Menú
         </p>
-        {items.map((it) => {
+        {navItems.map((it) => {
           const active = isActive(pathname, it.href);
           return (
             <Link

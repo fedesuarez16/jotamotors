@@ -6,6 +6,7 @@ const nextConfig: NextConfig = {
   outputFileTracingIncludes: {
     "/cotizaciones": ["./public/logo-jotamotors.jpeg"],
     "/cotizaciones/**": ["./public/logo-jotamotors.jpeg"],
+    "/taller/ordenes/**": ["./public/logo-jotamotors.jpeg"],
   },
 };
 

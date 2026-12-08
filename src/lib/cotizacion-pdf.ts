@@ -15,7 +15,7 @@ const BRAND_NAVY = rgb(0.114, 0.239, 0.62);
 const BRAND_SKY = rgb(0.122, 0.702, 0.902);
 
 /** Las fuentes estándar de PDF solo codifican WinAnsi: normalizo comillas/guiones y saco lo que no entra. */
-function winAnsi(text: string): string {
+export function winAnsi(text: string): string {
   return text
     .replace(/[‘’]/g, "'")
     .replace(/[“”]/g, '"')
@@ -24,7 +24,7 @@ function winAnsi(text: string): string {
     .replace(/[^\n\x20-\x7E\xA0-\xFF]/g, "");
 }
 
-function wrap(text: string, font: PDFFont, size: number, maxWidth: number): string[] {
+export function wrap(text: string, font: PDFFont, size: number, maxWidth: number): string[] {
   const lines: string[] = [];
   for (const paragraph of winAnsi(text).split("\n")) {
     let line = "";

@@ -1,9 +1,29 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { SESSION_COOKIE, isValidSession } from "@/lib/auth";
+import { SESSION_COOKIE, parseSession } from "@/lib/auth";
+
+// Módulo Taller: lo único que puede abrir un mecánico. El detalle de una orden
+// además se valida en el server (sólo órdenes donde tiene tareas o que creó él).
+const UUID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
+const RUTAS_MECANICO = [
+  /^\/taller\/mecanico\/?$/,
+  /^\/taller\/ingreso(\/.*)?$/,
+  new RegExp(`^/taller/ordenes/${UUID}/?$`),
+  new RegExp(`^/taller/ordenes/${UUID}/pdf-sin-valores$`),
+  new RegExp(`^/taller/fotos/${UUID}$`),
+  /^\/taller\/api\/fotos$/,
+];
 
 export async function middleware(req: NextRequest) {
-  const ok = await isValidSession(req.cookies.get(SESSION_COOKIE)?.value);
-  if (ok) return NextResponse.next();
+  const session = await parseSession(req.cookies.get(SESSION_COOKIE)?.value);
+  if (session) {
+    if (session.rol === "mecanico" && !RUTAS_MECANICO.some((r) => r.test(req.nextUrl.pathname))) {
+      const url = req.nextUrl.clone();
+      url.pathname = "/taller/mecanico";
+      url.search = "";
+      return NextResponse.redirect(url);
+    }
+    return NextResponse.next();
+  }
 
   const url = req.nextUrl.clone();
   url.pathname = "/login";

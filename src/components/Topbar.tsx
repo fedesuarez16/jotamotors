@@ -12,6 +12,7 @@ const PAGE_META: Record<string, { title: string; description: string }> = {
   "/envios": { title: "Envíos", description: "Historial de envíos masivos" },
   "/seguimientos": { title: "Seguimientos", description: "Follow-ups automáticos Meta Ads" },
   "/graficos": { title: "Gráficos", description: "Estadísticas y tendencias" },
+  "/taller": { title: "Taller", description: "Recepción, órdenes de trabajo e inventario" },
 };
 
 function getPageMeta(pathname: string) {

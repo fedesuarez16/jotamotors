@@ -7,7 +7,9 @@ import {
   SESSION_MAX_AGE,
   checkCredentials,
   createSessionToken,
+  createUserSessionToken,
 } from "@/lib/auth";
+import { loginTallerUsuario } from "@/lib/taller/session";
 
 export interface LoginState {
   error?: string;
@@ -23,12 +25,21 @@ export async function loginAction(_prev: LoginState, formData: FormData): Promis
   const user = String(formData.get("user") ?? "").trim();
   const password = String(formData.get("password") ?? "");
 
-  if (!(await checkCredentials(user, password))) {
-    return { error: "Usuario o contraseña incorrectos" };
+  // 1) Usuario por env (admin original): mismo comportamiento y mismo token que antes.
+  let token: string;
+  let destino = safeRedirectTarget(formData.get("from"));
+  if (await checkCredentials(user, password)) {
+    token = await createSessionToken();
+  } else {
+    // 2) Módulo Taller: usuarios de la tabla taller_usuarios (mecánicos / admins extra).
+    const tallerUser = await loginTallerUsuario(user, password);
+    if (!tallerUser) return { error: "Usuario o contraseña incorrectos" };
+    token = await createUserSessionToken(tallerUser.id, tallerUser.rol);
+    if (tallerUser.rol === "mecanico") destino = "/taller/mecanico";
   }
 
   const store = await cookies();
-  store.set(SESSION_COOKIE, await createSessionToken(), {
+  store.set(SESSION_COOKIE, token, {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
     sameSite: "lax",
@@ -36,7 +47,7 @@ export async function loginAction(_prev: LoginState, formData: FormData): Promis
     maxAge: SESSION_MAX_AGE,
   });
 
-  redirect(safeRedirectTarget(formData.get("from")));
+  redirect(destino);
 }
 
 export async function logoutAction() {
