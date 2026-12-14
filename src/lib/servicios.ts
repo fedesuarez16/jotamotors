@@ -3,7 +3,29 @@ export interface CategoriaServicio {
   servicios: string[];
 }
 
+// Ítems frecuentes del taller: mismos nombres que en taller_servicios_frecuentes.sql.
+export const SERVICIOS_FRECUENTES: string[] = [
+  "Alineación",
+  "Reapriete del tren delantero",
+  "Verificar niveles y fluidos",
+  "Engrase y lubricación de puertas",
+  "Servicio, mano de obra",
+  "Revisión de frenos",
+  "Cambio de bujías",
+  "Limpieza del cuerpo de aceleración",
+  "Cilindro de freno con fugas",
+  "Balanceo de ruedas",
+  "Cambio de líquido refrigerante",
+  "Pastillas delanteras en mal estado",
+  "Pastillas traseras en mal estado",
+  "Juego en terminales de dirección largos",
+  "Juego en terminales de dirección cortos",
+  "Diagnóstico general (scanner)",
+  "Insumos",
+];
+
 export const CATALOGO_SERVICIOS: CategoriaServicio[] = [
+  { categoria: "Frecuentes", servicios: SERVICIOS_FRECUENTES },
   {
     categoria: "Lubricación y mantenimiento de motor",
     servicios: [
