@@ -116,6 +116,23 @@ export function formatCLP(value: number): string {
   return `$${Math.round(value).toLocaleString("es-CL")}`;
 }
 
+const CAMPOS_BUSQUEDA = ["cliente_nombre", "cliente_email", "cliente_telefono", "vehiculo", "patente"] as const;
+
+/**
+ * Filtro `or` de PostgREST para buscar cotizaciones por cliente, email, teléfono,
+ * vehículo, patente o número ("12", "COT-00012", "#12"). Devuelve null si no hay qué buscar.
+ * Quita los caracteres reservados de la sintaxis `or` (`,()*%:"\`) para que la búsqueda
+ * no pueda agregar condiciones propias.
+ */
+export function filtroBusquedaCotizaciones(q: string | null | undefined): string | null {
+  const limpio = (q ?? "").replace(/[,()*%:"\\]/g, " ").replace(/\s+/g, " ").trim().slice(0, 80);
+  if (!limpio) return null;
+  const filtros: string[] = CAMPOS_BUSQUEDA.map((c) => `${c}.ilike.*${limpio}*`);
+  const num = /^(?:cot-?|#)?0*(\d{1,12})$/i.exec(limpio.replace(/\s/g, ""));
+  if (num) filtros.push(`numero.eq.${num[1]}`);
+  return filtros.join(",");
+}
+
 export function numeroCotizacion(numero: number): string {
   return `COT-${String(numero).padStart(5, "0")}`;
 }

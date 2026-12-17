@@ -1,5 +1,5 @@
 import { getSupabaseServer } from "@/lib/supabase";
-import { desgloseIva, formatCLP, numeroCotizacion } from "@/lib/cotizacion";
+import { desgloseIva, filtroBusquedaCotizaciones, formatCLP, numeroCotizacion } from "@/lib/cotizacion";
 import type { Cotizacion, CotizacionEstado } from "@/lib/types";
 import { CotizacionForm } from "./CotizacionForm";
 import { EnviarButton } from "./EnviarButton";
@@ -19,13 +19,12 @@ const ESTADO_COLORS: Record<CotizacionEstado, string> = {
   error: "bg-red-50 text-red-700 ring-red-200",
 };
 
-async function fetchCotizaciones(): Promise<Cotizacion[]> {
+async function fetchCotizaciones(q?: string): Promise<Cotizacion[]> {
   const supabase = getSupabaseServer();
-  const { data, error } = await supabase
-    .from("cotizaciones")
-    .select("*")
-    .order("created_at", { ascending: false })
-    .limit(100);
+  let query = supabase.from("cotizaciones").select("*");
+  const filtro = filtroBusquedaCotizaciones(q);
+  if (filtro) query = query.or(filtro);
+  const { data, error } = await query.order("created_at", { ascending: false }).limit(100);
   if (error) throw new Error(`Supabase error: ${error.message}`);
   return (data ?? []) as Cotizacion[];
 }
@@ -43,14 +42,15 @@ async function fetchBorrador(id: string): Promise<Cotizacion | null> {
 export default async function CotizacionesPage({
   searchParams,
 }: {
-  searchParams: Promise<{ borrador?: string }>;
+  searchParams: Promise<{ borrador?: string; q?: string }>;
 }) {
-  const { borrador: borradorId } = await searchParams;
+  const { borrador: borradorId, q: qRaw } = await searchParams;
+  const q = (qRaw ?? "").trim();
   let cotizaciones: Cotizacion[] = [];
   let errorMessage: string | null = null;
 
   try {
-    cotizaciones = await fetchCotizaciones();
+    cotizaciones = await fetchCotizaciones(q);
   } catch (err) {
     errorMessage = err instanceof Error ? err.message : "Unknown error";
   }
@@ -80,9 +80,30 @@ export default async function CotizacionesPage({
 
       <section>
         <div className="mb-4 flex items-baseline justify-between">
-          <h3 className="section-title text-lg">Últimas cotizaciones</h3>
-          {cotizaciones.length > 0 && <span className="text-xs text-zinc-400">{cotizaciones.length} más recientes</span>}
+          <h3 className="section-title text-lg">{q ? "Resultados de búsqueda" : "Últimas cotizaciones"}</h3>
+          {cotizaciones.length > 0 && (
+            <span className="text-xs text-zinc-400">
+              {q ? `${cotizaciones.length}${cotizaciones.length === 100 ? "+" : ""} encontradas` : `${cotizaciones.length} más recientes`}
+            </span>
+          )}
         </div>
+        <form method="get" action="/cotizaciones" role="search" className="mb-4 flex gap-2">
+          {borradorId && <input type="hidden" name="borrador" value={borradorId} />}
+          <input
+            type="search"
+            name="q"
+            defaultValue={q}
+            placeholder="Buscar por cliente, email, teléfono, patente, vehículo o Nº (COT-00012)"
+            aria-label="Buscar cotizaciones"
+            className="input min-h-11 flex-1"
+          />
+          <button type="submit" className="btn btn-secondary min-h-11">Buscar</button>
+          {q && (
+            <a href={borradorId ? `/cotizaciones?borrador=${borradorId}` : "/cotizaciones"} className="btn btn-secondary min-h-11">
+              Limpiar
+            </a>
+          )}
+        </form>
         {errorMessage ? (
           <div className="alert-error">
             <p className="text-sm font-medium text-red-800">No se pudo cargar cotizaciones</p>
@@ -90,7 +111,9 @@ export default async function CotizacionesPage({
           </div>
         ) : cotizaciones.length === 0 ? (
           <div className="empty">
-            <p className="text-sm text-zinc-500">Todavía no hay cotizaciones. La primera que guardes aparece acá.</p>
+            <p className="text-sm text-zinc-500">
+              {q ? `No hay cotizaciones que coincidan con "${q}".` : "Todavía no hay cotizaciones. La primera que guardes aparece acá."}
+            </p>
           </div>
         ) : (
           <>
