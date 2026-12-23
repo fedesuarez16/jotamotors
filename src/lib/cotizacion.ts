@@ -136,3 +136,10 @@ export function filtroBusquedaCotizaciones(q: string | null | undefined): string
 export function numeroCotizacion(numero: number): string {
   return `COT-${String(numero).padStart(5, "0")}`;
 }
+
+/** Quita un ítem del presupuesto. Si era el único, deja una fila vacía para seguir cargando. */
+export function quitarItem<T extends { key: number }>(items: T[], key: number, crearVacio: () => T): T[] {
+  const resto = items.filter((it) => it.key !== key);
+  if (resto.length === items.length) return items;
+  return resto.length > 0 ? resto : [crearVacio()];
+}

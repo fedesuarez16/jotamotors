@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { calcularTotal, desgloseIva, formatCLP, numeroCotizacion } from "@/lib/cotizacion";
+import { calcularTotal, desgloseIva, formatCLP, numeroCotizacion, quitarItem } from "@/lib/cotizacion";
 import { filtrarServicios } from "@/lib/servicios";
 import type { Cotizacion } from "@/lib/types";
 import { buscarClientesAction, guardarCotizacionAction, type ClienteSugerido } from "./actions";
@@ -483,10 +483,10 @@ export function CotizacionForm({ inicial }: { inicial?: Cotizacion | null }) {
                   <span className="text-sm font-semibold tabular-nums text-ink-900 md:text-right">{formatCLP(sub)}</span>
                   <button
                     type="button"
-                    aria-label="Quitar ítem"
-                    disabled={items.length === 1}
-                    onClick={() => setItems((prev) => prev.filter((x) => x.key !== it.key))}
-                    className="flex h-8 w-8 items-center justify-center justify-self-end rounded-lg text-zinc-300 transition hover:bg-red-50 hover:text-red-600 disabled:pointer-events-none disabled:opacity-0 md:opacity-0 md:group-hover:opacity-100"
+                    aria-label="Eliminar ítem"
+                    title="Eliminar ítem"
+                    onClick={() => setItems((prev) => quitarItem(prev, it.key, emptyItem))}
+                    className="flex h-8 w-8 items-center justify-center justify-self-end rounded-lg text-zinc-400 transition hover:bg-red-50 hover:text-red-600"
                   >
                     <IconTrash />
                   </button>
