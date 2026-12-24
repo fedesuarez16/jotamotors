@@ -255,6 +255,8 @@ export interface IngresoInput {
   danos?: Partial<Dano>[] | unknown[];
   problema?: string | null;
   observaciones?: string | null;
+  /** Ids de servicios del catálogo elegidos al recibir el auto. */
+  servicios?: string[];
 }
 
 export interface IngresoValido {
@@ -270,6 +272,7 @@ export interface IngresoValido {
   danos: Dano[];
   problema: string | null;
   observaciones: string | null;
+  servicios: string[];
 }
 
 export interface ProductoInput {

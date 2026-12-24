@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { COMBUSTIBLE_OPCIONES, TESTIGOS, normalizarPatente } from "@/lib/taller/logic";
-import type { ClienteResumen, Dano, Testigo, TipoIngreso } from "@/lib/taller/types";
+import type { ClienteResumen, Dano, Servicio, Testigo, TipoIngreso } from "@/lib/taller/types";
 import type { VehiculoConCliente } from "@/lib/taller/repo";
 import { buscarClientesTallerAction, buscarVehiculoAction, crearIngresoAction } from "../../actions";
 import { DamageDiagram } from "../../_components/DamageDiagram";
@@ -67,7 +67,99 @@ function ClienteBuscador({ onSelect }: { onSelect: (c: ClienteResumen) => void }
   );
 }
 
-export function IngresoForm({ tipoInicial }: { tipoInicial: TipoIngreso }) {
+function ServicioSelector({
+  servicios,
+  value,
+  onChange,
+}: {
+  servicios: Servicio[];
+  value: string[];
+  onChange: (ids: string[]) => void;
+}) {
+  const [q, setQ] = useState("");
+  const [open, setOpen] = useState(false);
+  const elegidos = new Set(value);
+  const term = q.trim().toLowerCase();
+  const disponibles = servicios.filter((s) => !elegidos.has(s.id) && (!term || s.nombre.toLowerCase().includes(term)));
+  const grupos = new Map<string, Servicio[]>();
+  for (const s of disponibles) {
+    const cat = s.categoria || "Otros";
+    grupos.set(cat, [...(grupos.get(cat) ?? []), s]);
+  }
+  const porId = new Map(servicios.map((s) => [s.id, s]));
+
+  if (servicios.length === 0) return <p className="text-sm text-zinc-500">No hay servicios activos en el catálogo.</p>;
+
+  return (
+    <div className="flex flex-col gap-2">
+      <div className="relative">
+        <input
+          className="input min-h-11"
+          placeholder="Tocá para ver los servicios o buscá (ej: aceite, frenos)…"
+          value={q}
+          onChange={(e) => {
+            setQ(e.target.value);
+            setOpen(true);
+          }}
+          onFocus={() => setOpen(true)}
+          onBlur={() => setOpen(false)}
+          onKeyDown={(e) => {
+            if (e.key === "Escape") setOpen(false);
+            if (e.key === "Enter") e.preventDefault(); // no enviar el formulario
+          }}
+        />
+        {open && (
+          <ul
+            onMouseDown={(e) => e.preventDefault()} // evita el blur antes del click
+            className="absolute z-20 mt-1 max-h-72 w-full overflow-y-auto rounded-lg border border-zinc-200 bg-white py-1 shadow-lg"
+          >
+            {disponibles.length === 0 && <li className="px-3 py-2.5 text-sm text-zinc-400">Sin coincidencias.</li>}
+            {[...grupos].map(([cat, lista]) => (
+              <li key={cat}>
+                <p className="px-3 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-wider text-zinc-400">{cat}</p>
+                <ul>
+                  {lista.map((s) => (
+                    <li key={s.id}>
+                      <button
+                        type="button"
+                        className="flex min-h-11 w-full items-center px-3 text-left text-sm text-ink-900 hover:bg-zinc-50"
+                        onClick={() => {
+                          onChange([...value, s.id]);
+                          setQ("");
+                        }}
+                      >
+                        + {s.nombre}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+      {value.length > 0 && (
+        <ul className="flex flex-wrap gap-2">
+          {value.map((id) => (
+            <li key={id} className="chip chip-active min-h-9 gap-2 pr-1">
+              {porId.get(id)?.nombre ?? "Servicio"}
+              <button
+                type="button"
+                aria-label={`Quitar ${porId.get(id)?.nombre ?? "servicio"}`}
+                className="flex h-7 w-7 items-center justify-center rounded-full hover:bg-black/10"
+                onClick={() => onChange(value.filter((x) => x !== id))}
+              >
+                ×
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+export function IngresoForm({ tipoInicial, servicios }: { tipoInicial: TipoIngreso; servicios: Servicio[] }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -92,6 +184,7 @@ export function IngresoForm({ tipoInicial }: { tipoInicial: TipoIngreso }) {
   const [testigoOtro, setTestigoOtro] = useState("");
   const [danos, setDanos] = useState<Dano[]>([]);
   const [problema, setProblema] = useState("");
+  const [serviciosElegidos, setServiciosElegidos] = useState<string[]>([]);
   const [observaciones, setObservaciones] = useState("");
   const [fotos, setFotos] = useState<{ file: File; url: string }[]>([]);
   const fotoInput = useRef<HTMLInputElement>(null);
@@ -152,6 +245,7 @@ export function IngresoForm({ tipoInicial }: { tipoInicial: TipoIngreso }) {
         danos,
         problema,
         observaciones,
+        servicios: serviciosElegidos,
       });
       if (!r.ok) {
         setError(r.error);
@@ -324,6 +418,10 @@ export function IngresoForm({ tipoInicial }: { tipoInicial: TipoIngreso }) {
           {testigos.has("otro") && (
             <input className="input mt-2 min-h-11" placeholder="¿Qué testigo?" value={testigoOtro} onChange={(e) => setTestigoOtro(e.target.value)} />
           )}
+        </div>
+        <div>
+          <span className="label">Servicios a realizar</span>
+          <ServicioSelector servicios={servicios} value={serviciosElegidos} onChange={setServiciosElegidos} />
         </div>
         <div>
           <label className="label" htmlFor="problema">{tipo === "rapido" ? "Motivo (mantención / revisión)" : "Problema reportado por el cliente"}</label>

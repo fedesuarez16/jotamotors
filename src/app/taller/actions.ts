@@ -145,6 +145,29 @@ export async function crearIngresoAction(
     return { ok: false, error: mensajeError(ordenErr) };
   }
 
+  // 5) Servicios elegidos en el ingreso: sólo activos, con el precio del catálogo.
+  if (v.servicios.length) {
+    const { data: srvs, error: srvErr } = await db()
+      .from("taller_servicios")
+      .select("id, precio")
+      .in("id", v.servicios)
+      .eq("activo", true);
+    const lineas = (srvs ?? []).map((srv) => ({
+      orden_id: orden.id,
+      servicio_id: srv.id,
+      cantidad: 1,
+      precio_unitario: Math.round(Number(srv.precio)),
+      agregado_por: s.session.userId,
+    }));
+    const insErr = srvErr ?? (lineas.length ? (await db().from("taller_orden_servicios").insert(lineas)).error : null);
+    if (insErr) {
+      // compensación: sin servicios la orden quedaría incompleta
+      await db().from("taller_ordenes").delete().eq("id", orden.id);
+      await db().from("taller_fichas_ingreso").delete().eq("id", ficha.id);
+      return { ok: false, error: mensajeError(insErr) };
+    }
+  }
+
   refrescar();
   return { ok: true, ordenId: orden.id as string, numero: Number(orden.numero) };
 }

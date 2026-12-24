@@ -162,6 +162,8 @@ function normalizarDanos(raw: unknown): Dano[] {
   return out;
 }
 
+const SERVICIO_ID_RE = /^[0-9a-f-]{36}$/i;
+
 export function validarIngreso(input: IngresoInput): Resultado<IngresoValido> {
   const patente = normalizarPatente(input.patente);
   if (!patente) return { ok: false, error: "Patente inválida (4 a 8 letras/números)" };
@@ -222,6 +224,7 @@ export function validarIngreso(input: IngresoInput): Resultado<IngresoValido> {
       danos: tipo === "completo" ? normalizarDanos(input.danos) : [],
       problema: clean(input.problema),
       observaciones: tipo === "completo" ? clean(input.observaciones) : null,
+      servicios: [...new Set((input.servicios ?? []).filter((id) => typeof id === "string" && SERVICIO_ID_RE.test(id)))],
     },
   };
 }

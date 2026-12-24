@@ -292,3 +292,13 @@ test("checkbox de tarea: marcado = realizada, desmarcado = pendiente", () => {
   assert.equal(checkDesdeEstadoTarea("en_curso"), false);
   assert.equal(checkDesdeEstadoTarea("pendiente"), false);
 });
+
+test("validarIngreso normaliza los servicios elegidos: sin repetidos ni ids inválidos", () => {
+  const a = "11111111-1111-4111-8111-111111111111";
+  const b = "22222222-2222-4222-8222-222222222222";
+  const r = validarIngreso({ ...baseIngreso, servicios: [a, b, a, "no-es-uuid", ""] });
+  assert.equal(r.ok, true);
+  assert.deepEqual(r.value.servicios, [a, b]);
+  const sin = validarIngreso(baseIngreso);
+  assert.deepEqual(sin.value.servicios, []);
+});
