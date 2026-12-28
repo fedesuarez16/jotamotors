@@ -24,6 +24,7 @@ import {
   puedeCargarLineas,
   puedeVerOrdenComo,
   puedeEditarLineas,
+  estadosPermitidos,
   estadoTareaDesdeCheck,
   checkDesdeEstadoTarea,
 } from "../../src/lib/taller/logic.ts";
@@ -311,4 +312,12 @@ test("validarIngreso normaliza los servicios elegidos: sin repetidos ni ids invÃ
   assert.deepEqual(r.value.servicios, [a, b]);
   const sin = validarIngreso(baseIngreso);
   assert.deepEqual(sin.value.servicios, []);
+});
+
+test("estadosPermitidos: el mecÃ¡nico asignado mueve la orden hasta Terminada, nunca a Entregada", () => {
+  const orden = { estado: "reparacion", mecanico_id: "m1" };
+  assert.deepEqual(estadosPermitidos(mec1, orden), ["ingresada", "diagnostico", "reparacion", "terminada"]);
+  assert.deepEqual(estadosPermitidos({ rol: "mecanico", userId: "m2" }, orden), []);
+  assert.deepEqual(estadosPermitidos(mec1, { ...orden, estado: "entregada" }), []);
+  assert.deepEqual(estadosPermitidos(admin, { estado: "entregada", mecanico_id: null }), ["ingresada", "diagnostico", "reparacion", "terminada", "entregada"]);
 });

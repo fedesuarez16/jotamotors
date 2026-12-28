@@ -37,7 +37,8 @@ function useAccion() {
 
 /* ---------- Estado de la orden ---------- */
 
-export function EstadoOrdenSelect({ ordenId, estado }: { ordenId: string; estado: EstadoOrden }) {
+/** `opciones`: estados a los que la sesión puede llevar la orden (el server lo vuelve a validar). */
+export function EstadoOrdenSelect({ ordenId, estado, opciones = ESTADOS_ORDEN }: { ordenId: string; estado: EstadoOrden; opciones?: EstadoOrden[] }) {
   const { pending, error, run } = useAccion();
   return (
     <div className="flex flex-col gap-1">
@@ -52,7 +53,7 @@ export function EstadoOrdenSelect({ ordenId, estado }: { ordenId: string; estado
           run(() => cambiarEstadoOrdenAction(ordenId, nuevo));
         }}
       >
-        {ESTADOS_ORDEN.map((e) => (
+        {(opciones.includes(estado) ? opciones : [estado, ...opciones]).map((e) => (
           <option key={e} value={e}>
             {ESTADO_ORDEN_LABEL[e]}
           </option>

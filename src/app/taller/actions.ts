@@ -14,6 +14,7 @@ import {
   puedeCargarLineas,
   puedeOperarTarea,
   puedeEditarLineas,
+  estadosPermitidos,
   validarIngreso,
 } from "@/lib/taller/logic";
 import { mensajeError } from "@/lib/taller/errores";
@@ -176,11 +177,18 @@ export async function crearIngresoAction(
 
 /* ---------- Orden (admin) ---------- */
 
+/** Admin: cualquier estado. Mecánico asignado: hasta "terminada", mientras no esté entregada. */
 export async function cambiarEstadoOrdenAction(ordenId: string, estado: string): Promise<ActionResult> {
-  const s = await checkSession({ admin: true });
+  const s = await checkSession();
   if (!s.ok) return s;
   const e = parseEstadoOrden(estado);
   if (!UUID_RE.test(ordenId) || !e) return { ok: false, error: "Estado inválido" };
+  if (!esAdmin(s.session)) {
+    const orden = await ordenParaCarga(ordenId);
+    if (!orden) return { ok: false, error: "La orden no existe" };
+    if (!estadosPermitidos(s.session, orden).includes(e))
+      return { ok: false, error: e === "entregada" ? "Sólo el admin puede marcar la orden como entregada" : "No podés cambiar el estado de esta orden" };
+  }
   const { error } = await db()
     .from("taller_ordenes")
     .update({ estado: e, entregada_at: e === "entregada" ? new Date().toISOString() : null, updated_at: new Date().toISOString() })

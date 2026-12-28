@@ -10,7 +10,7 @@ import {
   listServiciosAdmin,
   etiquetaVehiculo,
 } from "@/lib/taller/repo";
-import { COMBUSTIBLE_OPCIONES, TESTIGOS, numeroOrden, puedeCargarLineas } from "@/lib/taller/logic";
+import { COMBUSTIBLE_OPCIONES, TESTIGOS, estadosPermitidos, numeroOrden, puedeCargarLineas } from "@/lib/taller/logic";
 import { DamageDiagram } from "../../_components/DamageDiagram";
 import { FotoGaleria } from "../../_components/FotoGaleria";
 import { FotoUploader } from "../../_components/FotoUploader";
@@ -98,7 +98,11 @@ export default async function OrdenPage({ params, searchParams }: { params: Prom
             </>
           ) : (
             <>
-              <EstadoOrdenBadge estado={orden.estado} />
+              {estadosPermitidos(s, orden).length > 0 ? (
+                <EstadoOrdenSelect ordenId={orden.id} estado={orden.estado} opciones={estadosPermitidos(s, orden)} />
+              ) : (
+                <EstadoOrdenBadge estado={orden.estado} />
+              )}
               <a href={`/taller/ordenes/${orden.id}/pdf-sin-valores`} target="_blank" rel="noopener" className="btn btn-secondary min-h-11">
                 Descargar orden (PDF)
               </a>

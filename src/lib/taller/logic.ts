@@ -487,3 +487,17 @@ export function validarUsuario(input: UsuarioInput, { passwordOpcional = false }
   if (rol !== "admin" && rol !== "mecanico") return { ok: false, error: "Rol inválido" };
   return { ok: true, value: { nombre, usuario, password, rol, telefono: clean(input.telefono) } };
 }
+
+/**
+ * Estados a los que la sesión puede llevar la orden.
+ * Admin: todos. Mecánico asignado: hasta "terminada" (nunca "entregada", que es del admin),
+ * y sólo mientras la orden no esté entregada. Resto: ninguno.
+ */
+export function estadosPermitidos(
+  s: Pick<TallerSession, "rol" | "userId">,
+  orden: { estado: string; mecanico_id: string | null }
+): EstadoOrden[] {
+  if (s.rol === "admin") return [...ESTADOS_ORDEN];
+  if (!puedeCargarLineas(s, orden)) return [];
+  return ESTADOS_ORDEN.filter((e) => e !== "entregada");
+}
