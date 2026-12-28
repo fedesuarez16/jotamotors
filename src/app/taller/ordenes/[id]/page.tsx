@@ -10,13 +10,13 @@ import {
   listServiciosAdmin,
   etiquetaVehiculo,
 } from "@/lib/taller/repo";
-import { COMBUSTIBLE_OPCIONES, TESTIGOS, numeroOrden, puedeCargarLineas, puedeQuitarLinea } from "@/lib/taller/logic";
+import { COMBUSTIBLE_OPCIONES, TESTIGOS, numeroOrden, puedeCargarLineas } from "@/lib/taller/logic";
 import { DamageDiagram } from "../../_components/DamageDiagram";
 import { FotoGaleria } from "../../_components/FotoGaleria";
 import { FotoUploader } from "../../_components/FotoUploader";
 import { CargaMecanico } from "../../_components/CargaMecanico";
 import { TareaMecanicoCard } from "../../_components/TareaMecanicoCard";
-import { DatosOrdenForm, EstadoOrdenSelect, ItemsAdmin, ServiciosAdmin, TareasAdmin } from "../../_components/OrdenAdminControles";
+import { DatosOrdenForm, EstadoOrdenSelect, ItemsAdmin, MecanicoAsignadoSelect, ServiciosAdmin } from "../../_components/OrdenAdminControles";
 import { ErrorBox, EstadoOrdenBadge, Patente, fechaHora } from "../../_components/ui";
 import type { OrdenDetalle, ProductoSelector, Servicio } from "@/lib/taller/types";
 
@@ -109,17 +109,13 @@ export default async function OrdenPage({ params, searchParams }: { params: Prom
 
       <div className="grid gap-5 xl:grid-cols-3">
         <div className="flex flex-col gap-5 xl:col-span-2">
-          <Bloque titulo={esAdmin ? "Tareas" : "Mis tareas"}>
+          <Bloque titulo="Mecánico asignado">
             {orden.vista === "admin" ? (
-              <TareasAdmin ordenId={orden.id} tareas={orden.tareas} mecanicos={mecanicos} />
-            ) : orden.tareas.length === 0 ? (
-              <p className="text-sm text-zinc-400">No tenés tareas asignadas en esta orden.</p>
+              <MecanicoAsignadoSelect ordenId={orden.id} mecanicoId={orden.mecanico_id} mecanicoNombre={orden.mecanico_nombre} mecanicos={mecanicos} />
             ) : (
-              <div className="flex flex-col gap-3">
-                {orden.tareas.map((t) => (
-                  <TareaMecanicoCard key={t.id} tarea={t} />
-                ))}
-              </div>
+              <p className="text-base font-medium text-ink-900">
+                {orden.mecanico_id && orden.mecanico_id === s.userId ? "Vos" : orden.mecanico_nombre ?? <span className="text-zinc-400">Sin asignar</span>}
+              </p>
             )}
           </Bloque>
 
@@ -139,8 +135,8 @@ export default async function OrdenPage({ params, searchParams }: { params: Prom
                 puedeCargar={puedeCargarLineas(s, orden)}
                 servicios={catalogoServicios}
                 productos={productosSelector}
-                lineasServicio={orden.servicios.map((l) => ({ ...l, quitable: puedeQuitarLinea(s, l, orden.estado) }))}
-                lineasItem={orden.items.map((l) => ({ ...l, quitable: puedeQuitarLinea(s, l, orden.estado) }))}
+                lineasServicio={orden.servicios}
+                lineasItem={orden.items}
               />
             </Bloque>
           )}

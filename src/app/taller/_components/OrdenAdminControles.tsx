@@ -9,6 +9,7 @@ import {
   actualizarServicioOrdenAction,
   agregarItemAction,
   agregarServicioOrdenAction,
+  asignarMecanicoOrdenAction,
   asignarTareaAction,
   cambiarEstadoOrdenAction,
   crearTareaAction,
@@ -57,6 +58,46 @@ export function EstadoOrdenSelect({ ordenId, estado }: { ordenId: string; estado
           </option>
         ))}
       </select>
+      {error && <p className="text-xs text-red-600">{error}</p>}
+    </div>
+  );
+}
+
+/* ---------- Mecánico asignado ---------- */
+
+export function MecanicoAsignadoSelect({
+  ordenId,
+  mecanicoId,
+  mecanicoNombre,
+  mecanicos,
+}: {
+  ordenId: string;
+  mecanicoId: string | null;
+  mecanicoNombre: string | null;
+  mecanicos: { id: string; nombre: string }[];
+}) {
+  const { pending, error, run } = useAccion();
+  const dadoDeBaja = mecanicoId !== null && !mecanicos.some((m) => m.id === mecanicoId);
+  return (
+    <div className="flex flex-col gap-2">
+      <select
+        aria-label="Mecánico asignado"
+        className="input min-h-12 text-base"
+        value={mecanicoId ?? ""}
+        disabled={pending}
+        onChange={(e) => run(() => asignarMecanicoOrdenAction(ordenId, e.target.value || null))}
+      >
+        <option value="">Sin asignar</option>
+        {mecanicos.map((m) => (
+          <option key={m.id} value={m.id}>
+            {m.nombre}
+          </option>
+        ))}
+        {dadoDeBaja && <option value={mecanicoId}>{mecanicoNombre ?? "Mecánico dado de baja"}</option>}
+      </select>
+      <p className="text-xs text-zinc-500">
+        {pending ? "Guardando…" : mecanicoId ? "El mecánico ve esta orden en su panel y puede cargar servicios y repuestos." : "Elegí quién trabaja en este vehículo."}
+      </p>
       {error && <p className="text-xs text-red-600">{error}</p>}
     </div>
   );

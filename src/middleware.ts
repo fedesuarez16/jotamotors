@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { SESSION_COOKIE, parseSession } from "@/lib/auth";
 
 // Módulo Taller: lo único que puede abrir un mecánico. El detalle de una orden
-// además se valida en el server (sólo órdenes donde tiene tareas o que creó él).
+// además se valida en el server (sólo órdenes donde es el mecánico asignado o que creó él).
 const UUID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
 const RUTAS_MECANICO = [
   /^\/taller\/mecanico\/?$/,

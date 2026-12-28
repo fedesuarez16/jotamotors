@@ -2,11 +2,10 @@ import Link from "next/link";
 import { requirePageSession } from "@/lib/taller/session";
 import { listTareasPanel, type GrupoTareas } from "@/lib/taller/repo";
 import { etiquetaItemMecanico, numeroOrden } from "@/lib/taller/logic";
-import { TareaMecanicoCard } from "../_components/TareaMecanicoCard";
 import { ErrorBox, EstadoOrdenBadge, Patente } from "../_components/ui";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Tareas — Taller" };
+export const metadata = { title: "Mis órdenes — Taller" };
 
 export default async function PanelMecanicoPage() {
   const s = await requirePageSession();
@@ -14,18 +13,18 @@ export default async function PanelMecanicoPage() {
   try {
     grupos = await listTareasPanel(s);
   } catch (err) {
-    return <ErrorBox titulo="No se pudieron cargar las tareas" mensaje={err instanceof Error ? err.message : "Error"} />;
+    return <ErrorBox titulo="No se pudieron cargar las órdenes" mensaje={err instanceof Error ? err.message : "Error"} />;
   }
-  const pendientes = grupos.reduce((n, g) => n + g.tareas.filter((t) => t.estado !== "realizada").length, 0);
+  const abiertas = grupos.length;
   const esAdmin = s.rol === "admin";
 
   return (
     <div className="flex flex-col gap-5">
       <div className="page-header mb-0">
         <div>
-          <h2 className="page-title">{esAdmin ? "Tareas del taller" : `Hola, ${s.nombre.split(" ")[0]}`}</h2>
+          <h2 className="page-title">{esAdmin ? "Órdenes del taller" : `Hola, ${s.nombre.split(" ")[0]}`}</h2>
           <p className="page-subtitle">
-            {pendientes === 0 ? "No hay tareas pendientes." : `${pendientes} tarea${pendientes === 1 ? "" : "s"} por hacer`}
+            {abiertas === 0 ? "No hay órdenes abiertas." : `${abiertas} ${esAdmin ? "orden" : "vehículo"}${abiertas === 1 ? "" : esAdmin ? "es abiertas" : "s asignados"}`}
           </p>
         </div>
         <Link href="/taller/ingreso/nuevo" className="btn btn-primary min-h-12 text-base">
@@ -35,7 +34,7 @@ export default async function PanelMecanicoPage() {
 
       {grupos.length === 0 ? (
         <div className="empty">
-          <p className="font-display text-base font-semibold text-ink-900">Sin tareas asignadas</p>
+          <p className="font-display text-base font-semibold text-ink-900">Sin vehículos asignados</p>
           <p className="text-sm text-zinc-500">Cuando te asignen un trabajo aparece acá.</p>
         </div>
       ) : (
@@ -56,9 +55,7 @@ export default async function PanelMecanicoPage() {
               </header>
               <div className="flex flex-col gap-3 p-4">
                 {g.problema && <p className="text-sm text-zinc-600">{g.problema}</p>}
-                {g.tareas.map((t) => (
-                  <TareaMecanicoCard key={t.id} tarea={t} mostrarMecanico={esAdmin} />
-                ))}
+                {esAdmin && <p className="text-xs text-zinc-500">Mecánico: {g.mecanico_nombre ?? "sin asignar"}</p>}
                 {(g.items.length > 0 || g.servicios.length > 0) && (
                   <div>
                     <p className="eyebrow mb-1">Servicios e insumos</p>

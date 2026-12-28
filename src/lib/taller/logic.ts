@@ -301,6 +301,8 @@ export function aVistaMecanico(o: OrdenAdmin): OrdenMecanico {
     kilometraje: o.kilometraje,
     created_by: o.created_by,
     created_by_nombre: o.created_by_nombre,
+    mecanico_id: o.mecanico_id,
+    mecanico_nombre: o.mecanico_nombre,
     created_at: o.created_at,
     entregada_at: o.entregada_at,
     vehiculo: o.vehiculo,
@@ -375,25 +377,35 @@ export function puedeOperarTarea(s: Pick<TallerSession, "rol" | "userId">, t: { 
 
 const MAX_NOMBRE_SERVICIO = 120;
 
-/** Mecánico: sólo en órdenes donde tiene una tarea y mientras no estén entregadas. Admin: siempre. */
+/** Mecánico: sólo en órdenes donde es el mecánico asignado y mientras no estén entregadas. Admin: siempre. */
 export function puedeCargarLineas(
   s: Pick<TallerSession, "rol" | "userId">,
-  orden: { estado: string; tareas: { mecanico_id: string | null }[] }
+  orden: { estado: string; mecanico_id: string | null }
 ): boolean {
   if (s.rol === "admin") return true;
   if (s.userId === null || orden.estado === "entregada") return false;
-  return orden.tareas.some((t) => t.mecanico_id !== null && t.mecanico_id === s.userId);
+  return orden.mecanico_id !== null && orden.mecanico_id === s.userId;
 }
 
-/** Mecánico: sólo líneas que él agregó y mientras la orden no esté entregada. Admin: siempre. */
-export function puedeQuitarLinea(
+/** Mecánico: ve una orden si es el mecánico asignado o si la creó él. Admin: todas. */
+export function puedeVerOrdenComo(
   s: Pick<TallerSession, "rol" | "userId">,
-  linea: { agregado_por: string | null },
-  estadoOrden: string
+  orden: { mecanico_id: string | null; created_by: string | null }
 ): boolean {
   if (s.rol === "admin") return true;
-  if (s.userId === null || estadoOrden === "entregada") return false;
-  return linea.agregado_por !== null && linea.agregado_por === s.userId;
+  if (s.userId === null) return false;
+  return orden.mecanico_id === s.userId || orden.created_by === s.userId;
+}
+
+/**
+ * Editar cantidad o quitar líneas (servicios y repuestos) de una orden.
+ * Mecánico: el asignado, cualquier línea (la haya cargado quien sea), mientras no esté entregada. Admin: siempre.
+ */
+export function puedeEditarLineas(
+  s: Pick<TallerSession, "rol" | "userId">,
+  orden: { estado: string; mecanico_id: string | null }
+): boolean {
+  return puedeCargarLineas(s, orden);
 }
 
 /** Checkbox del mecánico: marcado = realizada, desmarcado = pendiente. */

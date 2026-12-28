@@ -10,6 +10,7 @@ import {
   bajoStock,
   calcularTotalesOrden,
   progresoTareas,
+  puedeVerOrdenComo,
   sanitizarBusqueda,
   toItemMecanico,
   toServicioMecanico,
@@ -60,7 +61,8 @@ const CLIENTE_COLS = "id, nombre, apellido, telefono, email, rut";
 const FICHA_COLS = "id, tipo, kilometraje, combustible, testigos, testigo_otro, danos, observaciones, created_by_nombre, created_at";
 // Columnas de orden SIN dinero. mano_obra se agrega sólo en el camino admin.
 const ORDEN_COLS_BASE =
-  `id, numero, estado, tipo_ingreso, problema, diagnostico, kilometraje, created_by, created_by_nombre, created_at, entregada_at, ` +
+  `id, numero, estado, tipo_ingreso, problema, diagnostico, kilometraje, created_by, created_by_nombre, created_at, entregada_at, mecanico_id, ` +
+  `mecanico:taller_usuarios!taller_ordenes_mecanico_id_fkey(nombre), ` +
   `vehiculo:taller_vehiculos(${VEHICULO_COLS}), cliente:clientes(${CLIENTE_COLS}), ficha:taller_fichas_ingreso(${FICHA_COLS})`;
 const TAREA_COLS = "id, orden_id, descripcion, mecanico_id, estado, nota, realizada_at, created_at, mecanico:taller_usuarios(nombre)";
 const FOTO_COLS = "id, orden_id, tarea_id, etapa, comentario, created_by_nombre, created_at";
@@ -91,15 +93,13 @@ export function etiquetaVehiculo(v: { marca?: string | null; modelo?: string | n
 
 /* ---------- Permisos sobre órdenes ---------- */
 
-/** Mecánico: puede ver una orden si tiene alguna tarea asignada en ella o si la creó él. */
+/** Mecánico: puede ver una orden si es el mecánico asignado o si la creó él. */
 export async function puedeVerOrden(s: TallerSession, ordenId: string): Promise<boolean> {
   if (s.rol === "admin") return true;
   if (!s.userId) return false;
-  const [{ count }, { data: orden }] = await Promise.all([
-    db().from("taller_tareas").select("id", { count: "exact", head: true }).eq("orden_id", ordenId).eq("mecanico_id", s.userId),
-    db().from("taller_ordenes").select("created_by").eq("id", ordenId).maybeSingle(),
-  ]);
-  return (count ?? 0) > 0 || orden?.created_by === s.userId;
+  const { data: orden } = await db().from("taller_ordenes").select("mecanico_id, created_by").eq("id", ordenId).maybeSingle();
+  if (!orden) return false;
+  return puedeVerOrdenComo(s, { mecanico_id: (orden.mecanico_id as string) ?? null, created_by: (orden.created_by as string) ?? null });
 }
 
 /* ---------- Detalle de orden ---------- */
@@ -135,6 +135,8 @@ export async function getOrden(s: TallerSession, id: string): Promise<OrdenDetal
     kilometraje: (o.kilometraje as number) ?? null,
     created_by: (o.created_by as string) ?? null,
     created_by_nombre: (o.created_by_nombre as string) ?? null,
+    mecanico_id: (o.mecanico_id as string) ?? null,
+    mecanico_nombre: one<{ nombre: string }>(o.mecanico)?.nombre ?? null,
     created_at: o.created_at as string,
     entregada_at: (o.entregada_at as string) ?? null,
     vehiculo: one<Vehiculo>(o.vehiculo) as Vehiculo,
@@ -221,7 +223,7 @@ async function serviciosOrdenSinPrecio(ordenIds: string[]): Promise<(ServicioOrd
 /* ---------- Listados de órdenes (admin) ---------- */
 
 const RESUMEN_COLS =
-  "id, numero, estado, tipo_ingreso, problema, created_at, mano_obra, " +
+  "id, numero, estado, tipo_ingreso, problema, created_at, mano_obra, mecanico:taller_usuarios!taller_ordenes_mecanico_id_fkey(nombre), " +
   "vehiculo:taller_vehiculos(patente, marca, modelo, anio), cliente:clientes(nombre, apellido), " +
   "tareas:taller_tareas(estado, mecanico:taller_usuarios(nombre)), items:taller_orden_items(cantidad, precio_unitario), servicios:taller_orden_servicios(cantidad, precio_unitario)";
 
@@ -243,7 +245,7 @@ function mapResumen(r: Row): OrdenResumen {
     patente: v?.patente ?? "",
     vehiculo_label: etiquetaVehiculo(v),
     cliente_nombre: nombreCliente(one(r.cliente)),
-    mecanicos: [...new Set(tareas.map((t) => t.mecanico).filter((m): m is string => Boolean(m)))],
+    mecanicos: [one<{ nombre: string }>(r.mecanico)?.nombre].filter((m): m is string => Boolean(m)),
     progreso: progresoTareas(tareas),
     total: calcularTotalesOrden(items, Number(r.mano_obra ?? 0), servicios).total,
   };
@@ -286,13 +288,7 @@ export async function listOrdenes(f: FiltrosOrdenes): Promise<OrdenResumen[]> {
       q = q.in("vehiculo_id", ids);
     }
   }
-  if (f.mecanico && /^[0-9a-f-]{36}$/.test(f.mecanico)) {
-    const { data, error } = await db().from("taller_tareas").select("orden_id").eq("mecanico_id", f.mecanico).limit(1000);
-    if (error) fail("No se pudo filtrar por mecánico", error);
-    const ids = [...new Set((data ?? []).map((t) => t.orden_id as string))];
-    if (ids.length === 0) return [];
-    q = q.in("id", ids);
-  }
+  if (f.mecanico && /^[0-9a-f-]{36}$/.test(f.mecanico)) q = q.eq("mecanico_id", f.mecanico);
 
   const { data, error } = await q;
   if (error) fail("No se pudieron leer las órdenes", error);
@@ -308,50 +304,42 @@ export interface GrupoTareas {
   patente: string;
   vehiculo_label: string;
   problema: string | null;
+  mecanico_nombre: string | null;
   tareas: Tarea[];
   items: ItemMecanico[];
   servicios: ServicioOrdenMecanico[];
 }
 
-/** Tareas abiertas agrupadas por vehículo. Mecánico: sólo las suyas. Admin: todas. Sin precios. */
+/** Órdenes abiertas del panel. Mecánico: las que tiene asignadas. Admin: todas las abiertas. Sin precios. */
 export async function listTareasPanel(s: TallerSession): Promise<GrupoTareas[]> {
   let q = db()
-    .from("taller_tareas")
-    .select(`${TAREA_COLS}, orden:taller_ordenes(id, numero, estado, problema, vehiculo:taller_vehiculos(patente, marca, modelo, anio))`)
+    .from("taller_ordenes")
+    .select("id, numero, estado, problema, mecanico:taller_usuarios!taller_ordenes_mecanico_id_fkey(nombre), vehiculo:taller_vehiculos(patente, marca, modelo, anio)")
+    .neq("estado", "entregada")
     .order("created_at")
-    .limit(500);
+    .limit(300);
   if (s.rol !== "admin") {
     if (!s.userId) return [];
     q = q.eq("mecanico_id", s.userId);
   }
   const { data, error } = await q;
-  if (error) fail("No se pudieron leer las tareas", error);
+  if (error) fail("No se pudieron leer las órdenes", error);
 
-  const hoy = new Date();
-  hoy.setHours(0, 0, 0, 0);
   const grupos = new Map<string, GrupoTareas>();
-  for (const r of (data ?? []) as unknown as Row[]) {
-    const o = one<Row>(r.orden);
-    if (!o || o.estado === "entregada") continue;
-    const tarea = mapTarea(r);
-    // Las realizadas sólo se muestran si se cerraron hoy (para poder deshacer).
-    if (tarea.estado === "realizada" && (!tarea.realizada_at || new Date(tarea.realizada_at) < hoy)) continue;
+  for (const o of (data ?? []) as unknown as Row[]) {
     const v = one<{ patente: string; marca: string | null; modelo: string | null; anio: number | null }>(o.vehiculo);
-    const key = o.id as string;
-    if (!grupos.has(key)) {
-      grupos.set(key, {
-        orden_id: key,
-        numero: Number(o.numero),
-        estado: o.estado as EstadoOrden,
-        patente: v?.patente ?? "",
-        vehiculo_label: etiquetaVehiculo(v),
-        problema: (o.problema as string) ?? null,
-        tareas: [],
-        items: [],
-        servicios: [],
-      });
-    }
-    grupos.get(key)!.tareas.push(tarea);
+    grupos.set(o.id as string, {
+      orden_id: o.id as string,
+      numero: Number(o.numero),
+      estado: o.estado as EstadoOrden,
+      patente: v?.patente ?? "",
+      vehiculo_label: etiquetaVehiculo(v),
+      problema: (o.problema as string) ?? null,
+      mecanico_nombre: one<{ nombre: string }>(o.mecanico)?.nombre ?? null,
+      tareas: [],
+      items: [],
+      servicios: [],
+    });
   }
 
   const lista = [...grupos.values()];

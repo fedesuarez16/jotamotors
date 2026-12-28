@@ -17,7 +17,7 @@ const ADMIN: Item[] = [
 ];
 
 const MECANICO: Item[] = [
-  { href: "/taller/mecanico", label: "Mis tareas" },
+  { href: "/taller/mecanico", label: "Mis órdenes" },
   { href: "/taller/ingreso/nuevo", label: "Nuevo ingreso" },
 ];
 

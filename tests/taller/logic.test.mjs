@@ -22,7 +22,8 @@ import {
   toServicioMecanico,
   aVistaMecanico,
   puedeCargarLineas,
-  puedeQuitarLinea,
+  puedeVerOrdenComo,
+  puedeEditarLineas,
   estadoTareaDesdeCheck,
   checkDesdeEstadoTarea,
 } from "../../src/lib/taller/logic.ts";
@@ -266,23 +267,32 @@ test("asegurarSinPrecios bloquea servicios con precio_unitario y totales de serv
   assert.doesNotThrow(() => asegurarSinPrecios({ servicios: [{ id: "s", servicio_nombre: "A", cantidad: 1 }] }));
 });
 
-test("puedeCargarLineas: mecánico sólo con tarea propia y orden no entregada", () => {
-  const orden = { estado: "reparacion", tareas: [{ mecanico_id: "m1" }, { mecanico_id: "m2" }] };
+test("puedeCargarLineas: mecánico sólo si es el asignado de la orden y no está entregada", () => {
+  const orden = { estado: "reparacion", mecanico_id: "m1" };
   assert.equal(puedeCargarLineas(mec1, orden), true);
   assert.equal(puedeCargarLineas({ rol: "mecanico", userId: "m3" }, orden), false);
-  assert.equal(puedeCargarLineas({ rol: "mecanico", userId: null }, { estado: "reparacion", tareas: [{ mecanico_id: null }] }), false);
+  assert.equal(puedeCargarLineas({ rol: "mecanico", userId: null }, { estado: "reparacion", mecanico_id: null }), false);
+  assert.equal(puedeCargarLineas(mec1, { estado: "reparacion", mecanico_id: null }), false);
   assert.equal(puedeCargarLineas(mec1, { ...orden, estado: "entregada" }), false);
-  assert.equal(puedeCargarLineas(admin, { estado: "reparacion", tareas: [] }), true);
-  assert.equal(puedeCargarLineas(admin, { estado: "entregada", tareas: [] }), true);
+  assert.equal(puedeCargarLineas(admin, { estado: "reparacion", mecanico_id: null }), true);
+  assert.equal(puedeCargarLineas(admin, { estado: "entregada", mecanico_id: null }), true);
 });
 
-test("puedeQuitarLinea: mecánico sólo las que agregó y antes de entregar", () => {
-  assert.equal(puedeQuitarLinea(mec1, { agregado_por: "m1" }, "reparacion"), true);
-  assert.equal(puedeQuitarLinea(mec1, { agregado_por: "m2" }, "reparacion"), false);
-  assert.equal(puedeQuitarLinea(mec1, { agregado_por: null }, "reparacion"), false);
-  assert.equal(puedeQuitarLinea(mec1, { agregado_por: "m1" }, "entregada"), false);
-  assert.equal(puedeQuitarLinea({ rol: "mecanico", userId: null }, { agregado_por: null }, "reparacion"), false);
-  assert.equal(puedeQuitarLinea(admin, { agregado_por: "m2" }, "reparacion"), true);
+test("puedeVerOrdenComo: mecánico ve la orden si es el asignado o si la creó", () => {
+  assert.equal(puedeVerOrdenComo(admin, { mecanico_id: null, created_by: null }), true);
+  assert.equal(puedeVerOrdenComo(mec1, { mecanico_id: "m1", created_by: null }), true);
+  assert.equal(puedeVerOrdenComo(mec1, { mecanico_id: "m2", created_by: "m1" }), true);
+  assert.equal(puedeVerOrdenComo(mec1, { mecanico_id: "m2", created_by: "m2" }), false);
+  assert.equal(puedeVerOrdenComo({ rol: "mecanico", userId: null }, { mecanico_id: null, created_by: null }), false);
+});
+
+test("puedeEditarLineas: el mecánico asignado edita y quita cualquier línea de su orden, antes de entregar", () => {
+  const orden = { estado: "reparacion", mecanico_id: "m1" };
+  assert.equal(puedeEditarLineas(mec1, orden), true); // sin importar quién cargó la línea
+  assert.equal(puedeEditarLineas({ rol: "mecanico", userId: "m2" }, orden), false);
+  assert.equal(puedeEditarLineas(mec1, { ...orden, estado: "entregada" }), false);
+  assert.equal(puedeEditarLineas({ rol: "mecanico", userId: null }, { estado: "reparacion", mecanico_id: null }), false);
+  assert.equal(puedeEditarLineas(admin, { estado: "entregada", mecanico_id: null }), true);
 });
 
 test("checkbox de tarea: marcado = realizada, desmarcado = pendiente", () => {

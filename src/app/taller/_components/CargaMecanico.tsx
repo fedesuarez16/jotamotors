@@ -3,10 +3,17 @@
 import { useState, useTransition } from "react";
 import { formatCantidad } from "@/lib/taller/logic";
 import type { ItemMecanico, ProductoSelector, Servicio, ServicioOrdenMecanico } from "@/lib/taller/types";
-import { agregarItemAction, agregarServicioOrdenAction, quitarItemAction, quitarServicioOrdenAction } from "../actions";
+import {
+  agregarItemAction,
+  agregarServicioOrdenAction,
+  cambiarCantidadItemAction,
+  cambiarCantidadServicioAction,
+  quitarItemAction,
+  quitarServicioOrdenAction,
+} from "../actions";
 
 type R = { ok: boolean; error?: string };
-type Linea = { id: string; etiqueta: string; quitable: boolean };
+type Linea = { id: string; nombre: string; cantidad: number; unidad?: string; editable: boolean };
 
 function useAccion() {
   const [pending, start] = useTransition();
@@ -22,7 +29,91 @@ function useAccion() {
   return { pending, error, run };
 }
 
-function Lista({ titulo, lineas, vacio, pending, onQuitar }: { titulo: string; lineas: Linea[]; vacio: string; pending: boolean; onQuitar: (id: string) => void }) {
+function LineaFila({
+  l,
+  pending,
+  onCantidad,
+  onQuitar,
+}: {
+  l: Linea;
+  pending: boolean;
+  onCantidad: (id: string, cantidad: number) => void;
+  onQuitar: (id: string) => void;
+}) {
+  const [txt, setTxt] = useState(String(l.cantidad));
+  // Si el server devuelve otra cantidad (refresh), la mostramos.
+  const [base, setBase] = useState(l.cantidad);
+  if (base !== l.cantidad) {
+    setBase(l.cantidad);
+    setTxt(String(l.cantidad));
+  }
+  const commit = (n: number) => {
+    if (!Number.isFinite(n) || n <= 0) return setTxt(String(l.cantidad));
+    setTxt(String(n));
+    if (n !== l.cantidad) onCantidad(l.id, n);
+  };
+  const btn = "flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-zinc-200 bg-white text-lg text-ink-900 disabled:opacity-40";
+
+  return (
+    <li className="flex flex-wrap items-center gap-2 rounded-lg border border-zinc-100 bg-zinc-50 px-3 py-2 text-base text-ink-900">
+      <span className="min-w-0 flex-1">
+        {l.nombre}
+        {!l.editable && <span className="text-zinc-500"> × {formatCantidad(l.cantidad, l.unidad ?? "")}</span>}
+      </span>
+      {l.editable && (
+        <div className="flex items-center gap-1.5">
+          <button type="button" className={btn} disabled={pending || l.cantidad <= 1} aria-label={`Restar ${l.nombre}`} onClick={() => commit(l.cantidad - 1)}>
+            −
+          </button>
+          <input
+            aria-label={`Cantidad de ${l.nombre}`}
+            className="input min-h-11 w-20 text-center tabular-nums"
+            inputMode="decimal"
+            value={txt}
+            disabled={pending}
+            onChange={(e) => setTxt(e.target.value)}
+            onBlur={() => commit(Number(txt.replace(",", ".")))}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                e.currentTarget.blur();
+              }
+            }}
+          />
+          <button type="button" className={btn} disabled={pending} aria-label={`Sumar ${l.nombre}`} onClick={() => commit(l.cantidad + 1)}>
+            +
+          </button>
+          {l.unidad && <span className="text-sm text-zinc-500">{l.unidad}</span>}
+          <button
+            type="button"
+            className="btn btn-ghost min-h-11 shrink-0 text-red-600"
+            disabled={pending}
+            aria-label={`Quitar ${l.nombre}`}
+            onClick={() => window.confirm("¿Quitar de la orden?") && onQuitar(l.id)}
+          >
+            Quitar
+          </button>
+        </div>
+      )}
+    </li>
+  );
+}
+
+function Lista({
+  titulo,
+  lineas,
+  vacio,
+  pending,
+  onCantidad,
+  onQuitar,
+}: {
+  titulo: string;
+  lineas: Linea[];
+  vacio: string;
+  pending: boolean;
+  onCantidad: (id: string, cantidad: number) => void;
+  onQuitar: (id: string) => void;
+}) {
   return (
     <div>
       <p className="eyebrow mb-1">{titulo}</p>
@@ -31,20 +122,7 @@ function Lista({ titulo, lineas, vacio, pending, onQuitar }: { titulo: string; l
       ) : (
         <ul className="flex flex-col gap-1.5">
           {lineas.map((l) => (
-            <li key={l.id} className="flex items-center justify-between gap-2 rounded-lg border border-zinc-100 bg-zinc-50 px-3 py-2 text-base text-ink-900">
-              <span className="min-w-0">{l.etiqueta}</span>
-              {l.quitable && (
-                <button
-                  type="button"
-                  className="btn btn-ghost min-h-11 shrink-0 text-red-600"
-                  disabled={pending}
-                  aria-label={`Quitar ${l.etiqueta}`}
-                  onClick={() => window.confirm("¿Quitar de la orden?") && onQuitar(l.id)}
-                >
-                  Quitar
-                </button>
-              )}
-            </li>
+            <LineaFila key={l.id} l={l} pending={pending} onCantidad={onCantidad} onQuitar={onQuitar} />
           ))}
         </ul>
       )}
@@ -55,7 +133,7 @@ function Lista({ titulo, lineas, vacio, pending, onQuitar }: { titulo: string; l
 /**
  * Carga de servicios y repuestos para el mecánico. Nunca recibe ni envía precios:
  * el server los resuelve del catálogo / inventario al guardar la línea.
- * `quitable` ya viene calculado en el server (sólo lo que cargó este mecánico).
+ * `editable` viene calculado en el server: el mecánico asignado edita y quita cualquier línea antes de entregar.
  */
 export function CargaMecanico({
   ordenId,
@@ -69,8 +147,8 @@ export function CargaMecanico({
   puedeCargar: boolean;
   servicios: Servicio[];
   productos: ProductoSelector[];
-  lineasServicio: (ServicioOrdenMecanico & { quitable: boolean })[];
-  lineasItem: (ItemMecanico & { quitable: boolean })[];
+  lineasServicio: ServicioOrdenMecanico[];
+  lineasItem: ItemMecanico[];
 }) {
   const { pending, error, run } = useAccion();
   const [serv, setServ] = useState("");
@@ -85,14 +163,16 @@ export function CargaMecanico({
         titulo="Servicios"
         vacio="Sin servicios cargados."
         pending={pending}
-        lineas={lineasServicio.map((l) => ({ id: l.id, etiqueta: `${l.servicio_nombre} × ${l.cantidad.toLocaleString("es-CL")}`, quitable: l.quitable }))}
+        lineas={lineasServicio.map((l) => ({ id: l.id, nombre: l.servicio_nombre, cantidad: l.cantidad, editable: puedeCargar }))}
+        onCantidad={(id, n) => run(() => cambiarCantidadServicioAction(id, n))}
         onQuitar={(id) => run(() => quitarServicioOrdenAction(id))}
       />
       <Lista
         titulo="Repuestos e insumos"
         vacio="Sin insumos cargados."
         pending={pending}
-        lineas={lineasItem.map((l) => ({ id: l.id, etiqueta: `${l.producto_nombre} – ${formatCantidad(l.cantidad, l.unidad)}`, quitable: l.quitable }))}
+        lineas={lineasItem.map((l) => ({ id: l.id, nombre: l.producto_nombre, cantidad: l.cantidad, unidad: l.unidad, editable: puedeCargar }))}
+        onCantidad={(id, n) => run(() => cambiarCantidadItemAction(id, n))}
         onQuitar={(id) => run(() => quitarItemAction(id))}
       />
 
@@ -159,7 +239,7 @@ export function CargaMecanico({
           </form>
         </div>
       ) : (
-        <p className="text-sm text-zinc-500">No se puede cargar en esta orden (ya fue entregada o no tenés tareas en ella).</p>
+        <p className="text-sm text-zinc-500">No se puede cargar en esta orden (ya fue entregada o no sos el mecánico asignado).</p>
       )}
       {error && <p className="text-sm text-red-600">{error}</p>}
     </div>

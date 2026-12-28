@@ -13,7 +13,7 @@ import {
   parseEstadoTarea,
   puedeCargarLineas,
   puedeOperarTarea,
-  puedeQuitarLinea,
+  puedeEditarLineas,
   validarIngreso,
 } from "@/lib/taller/logic";
 import { mensajeError } from "@/lib/taller/errores";
@@ -136,6 +136,8 @@ export async function crearIngresoAction(
       tipo_ingreso: v.tipo,
       problema: v.problema,
       kilometraje: v.kilometraje,
+      // El mecánico que recibe el auto queda asignado; el admin lo puede cambiar en la orden.
+      mecanico_id: s.session.rol === "mecanico" ? s.session.userId : null,
       ...autor,
     })
     .select("id, numero")
@@ -227,6 +229,21 @@ export async function crearTareaAction(ordenId: string, descripcion: string, mec
   return { ok: true };
 }
 
+export async function asignarMecanicoOrdenAction(ordenId: string, mecanicoId: string | null): Promise<ActionResult> {
+  const s = await checkSession({ admin: true });
+  if (!s.ok) return s;
+  if (!UUID_RE.test(ordenId)) return { ok: false, error: "Orden inválida" };
+  const id = mecanicoId && UUID_RE.test(mecanicoId) ? mecanicoId : null;
+  if (id) {
+    const { data: mec } = await db().from("taller_usuarios").select("id").eq("id", id).eq("rol", "mecanico").maybeSingle();
+    if (!mec) return { ok: false, error: "El mecánico elegido no existe" };
+  }
+  const { error } = await db().from("taller_ordenes").update({ mecanico_id: id, updated_at: new Date().toISOString() }).eq("id", ordenId);
+  if (error) return { ok: false, error: mensajeError(error) };
+  refrescar(ordenId);
+  return { ok: true };
+}
+
 export async function asignarTareaAction(tareaId: string, mecanicoId: string | null): Promise<ActionResult> {
   const s = await checkSession({ admin: true });
   if (!s.ok) return s;
@@ -295,15 +312,9 @@ export async function setNotaTareaAction(tareaId: string, nota: string): Promise
    El stock lo mueve el trigger de la DB. */
 
 async function ordenParaCarga(ordenId: string) {
-  const [{ data: orden, error }, { data: tareas }] = await Promise.all([
-    db().from("taller_ordenes").select("estado").eq("id", ordenId).maybeSingle(),
-    db().from("taller_tareas").select("mecanico_id").eq("orden_id", ordenId),
-  ]);
+  const { data: orden, error } = await db().from("taller_ordenes").select("estado, mecanico_id").eq("id", ordenId).maybeSingle();
   if (error || !orden) return null;
-  return {
-    estado: orden.estado as string,
-    tareas: ((tareas ?? []) as { mecanico_id: string | null }[]).map((t) => ({ mecanico_id: t.mecanico_id ?? null })),
-  };
+  return { estado: orden.estado as string, mecanico_id: (orden.mecanico_id as string) ?? null };
 }
 
 /** Precio manual sólo para admin; cualquier otro caso → null (usa el del catálogo). */
@@ -420,23 +431,53 @@ export async function actualizarServicioOrdenAction(
   return { ok: true };
 }
 
-/** Quita una línea (repuesto o servicio). Admin: cualquiera. Mecánico: sólo la que cargó él y antes de entregar. */
-async function quitarLinea(tabla: "taller_orden_items" | "taller_orden_servicios", lineaId: string): Promise<ActionResult> {
+type TablaLinea = "taller_orden_items" | "taller_orden_servicios";
+
+/** Lee la línea y verifica que la sesión pueda editarla. Admin: cualquiera. Mecánico: el asignado, antes de entregar. */
+async function lineaEditable(tabla: TablaLinea, lineaId: string) {
   const s = await checkSession();
   if (!s.ok) return s;
-  if (!UUID_RE.test(lineaId)) return { ok: false, error: "Línea inválida" };
-  const { data: linea, error: readErr } = await db().from(tabla).select("orden_id, agregado_por").eq("id", lineaId).maybeSingle();
-  if (readErr) return { ok: false, error: mensajeError(readErr) };
-  if (!linea) return { ok: true }; // ya no existe
+  if (!UUID_RE.test(lineaId)) return { ok: false as const, error: "Línea inválida" };
+  const { data: linea, error } = await db().from(tabla).select("orden_id").eq("id", lineaId).maybeSingle();
+  if (error) return { ok: false as const, error: mensajeError(error) };
+  if (!linea) return { ok: false as const, error: "La línea ya no existe" };
   const ordenId = linea.orden_id as string;
-  const { data: orden } = await db().from("taller_ordenes").select("estado").eq("id", ordenId).maybeSingle();
-  if (!orden || !puedeQuitarLinea(s.session, { agregado_por: (linea.agregado_por as string) ?? null }, orden.estado as string))
-    return { ok: false, error: "Sólo podés quitar lo que cargaste vos, mientras la orden no esté entregada" };
+  const orden = await ordenParaCarga(ordenId);
+  if (!orden || !puedeEditarLineas(s.session, orden))
+    return { ok: false as const, error: "Sólo el mecánico asignado puede editar esta orden, mientras no esté entregada" };
+  return { ok: true as const, ordenId };
+}
+
+/** Quita una línea (repuesto o servicio). El stock de repuestos se repone por trigger. */
+async function quitarLinea(tabla: TablaLinea, lineaId: string): Promise<ActionResult> {
+  const l = await lineaEditable(tabla, lineaId);
+  if (!l.ok) return l.error === "La línea ya no existe" ? { ok: true } : l;
   const { error } = await db().from(tabla).delete().eq("id", lineaId);
   if (error) return { ok: false, error: mensajeError(error) };
-  refrescar(ordenId);
+  refrescar(l.ordenId);
   revalidatePath("/taller/inventario");
   return { ok: true };
+}
+
+/** Cambia SÓLO la cantidad de una línea (sin tocar precios): lo usa el mecánico. El stock se ajusta por trigger. */
+async function cambiarCantidadLinea(tabla: TablaLinea, lineaId: string, cantidad: string | number): Promise<ActionResult> {
+  const l = await lineaEditable(tabla, lineaId);
+  if (!l.ok) return l;
+  const cant = parseCantidad(cantidad);
+  if (!cant) return { ok: false, error: "Cantidad inválida" };
+  const { error } = await db().from(tabla).update({ cantidad: cant }).eq("id", lineaId);
+  if (error) return { ok: false, error: mensajeError(error) };
+  refrescar(l.ordenId);
+  revalidatePath("/taller/inventario");
+  return { ok: true };
+}
+
+export async function cambiarCantidadItemAction(itemId: string, cantidad: string | number): Promise<ActionResult> {
+  return cambiarCantidadLinea("taller_orden_items", itemId, cantidad);
+}
+
+export async function cambiarCantidadServicioAction(lineaId: string, cantidad: string | number): Promise<ActionResult> {
+  return cambiarCantidadLinea("taller_orden_servicios", lineaId, cantidad);
 }
 
 export async function quitarItemAction(itemId: string): Promise<ActionResult> {

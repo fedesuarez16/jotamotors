@@ -102,7 +102,7 @@ const items: NavItem[] = [
 
 // El mecánico sólo ve el módulo Taller (el middleware bloquea el resto).
 const itemsMecanico: NavItem[] = [
-  { href: "/taller/mecanico", label: "Mis tareas", icon: <IconTaller /> },
+  { href: "/taller/mecanico", label: "Mis órdenes", icon: <IconTaller /> },
   { href: "/taller/ingreso/nuevo", label: "Nuevo ingreso", icon: <IconPlusCircle /> },
 ];
 

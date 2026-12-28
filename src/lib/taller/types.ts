@@ -164,6 +164,9 @@ interface OrdenBase {
   kilometraje: number | null;
   created_by: string | null;
   created_by_nombre: string | null;
+  /** Mecánico asignado a la orden (el que la ve y carga servicios). */
+  mecanico_id: string | null;
+  mecanico_nombre: string | null;
   created_at: string;
   entregada_at: string | null;
   vehiculo: Vehiculo;
