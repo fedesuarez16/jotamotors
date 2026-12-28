@@ -108,3 +108,14 @@ export function filtrarServicios(q: string): CategoriaServicio[] {
     }),
   })).filter((c) => c.servicios.length > 0);
 }
+
+const POS_CATEGORIA = new Map(CATALOGO_SERVICIOS.map((g, i) => [g.categoria, i]));
+const POS_SERVICIO = new Map(CATALOGO_SERVICIOS.flatMap((g) => g.servicios.map((s, i) => [s.toLowerCase(), i] as const)));
+
+/** Ordena servicios del catálogo del taller igual que el listado de Cotizaciones. Los que no están ahí van al final, por nombre. */
+export function ordenarComoCotizaciones<T extends { nombre: string; categoria: string | null }>(servicios: T[]): T[] {
+  const fuera = CATALOGO_SERVICIOS.length;
+  const cat = (s: T) => (s.categoria === null ? undefined : POS_CATEGORIA.get(s.categoria)) ?? fuera;
+  const pos = (s: T) => POS_SERVICIO.get(s.nombre.toLowerCase()) ?? Number.MAX_SAFE_INTEGER;
+  return [...servicios].sort((a, b) => cat(a) - cat(b) || pos(a) - pos(b) || a.nombre.localeCompare(b.nombre, "es"));
+}

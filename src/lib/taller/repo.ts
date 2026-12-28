@@ -14,6 +14,7 @@ import {
   toItemMecanico,
   toServicioMecanico,
 } from "./logic";
+import { ordenarComoCotizaciones } from "@/lib/servicios";
 import type {
   ClienteResumen,
   EstadoOrden,
@@ -385,7 +386,7 @@ export async function listServiciosActivosSinPrecio(): Promise<Servicio[]> {
     .order("categoria", { nullsFirst: false })
     .order("nombre");
   if (error) fail("No se pudo leer el catálogo de servicios", error);
-  return (data ?? []) as Servicio[];
+  return ordenarComoCotizaciones((data ?? []) as Servicio[]); // mismo orden que Cotizaciones
 }
 
 /** Productos activos y con stock, sólo nombre y unidad (selector del mecánico). */
