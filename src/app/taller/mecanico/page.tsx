@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { requirePageSession } from "@/lib/taller/session";
 import { listTareasPanel, type GrupoTareas } from "@/lib/taller/repo";
-import { etiquetaItemMecanico, numeroOrden } from "@/lib/taller/logic";
+import { etiquetaItemMecanico, mostrarMarcarTerminada, numeroOrden } from "@/lib/taller/logic";
+import { MarcarTerminadaButton } from "../_components/MarcarTerminadaButton";
 import { ErrorBox, EstadoOrdenBadge, Patente } from "../_components/ui";
 
 export const dynamic = "force-dynamic";
@@ -74,9 +75,12 @@ export default async function PanelMecanicoPage() {
                   </div>
                 )}
                 {g.estado !== "entregada" && (
-                  <Link href={`/taller/ordenes/${g.orden_id}#cargar`} className="btn btn-secondary min-h-12 text-base">
-                    Cargar servicios y repuestos
-                  </Link>
+                  <div className="grid gap-2 sm:grid-cols-2">
+                    <Link href={`/taller/ordenes/${g.orden_id}#cargar`} className="btn btn-secondary min-h-12 text-base">
+                      Cargar servicios y repuestos
+                    </Link>
+                    {mostrarMarcarTerminada(g.estado) && <MarcarTerminadaButton ordenId={g.orden_id} />}
+                  </div>
                 )}
               </div>
             </section>

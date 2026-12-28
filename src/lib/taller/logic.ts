@@ -501,3 +501,8 @@ export function estadosPermitidos(
   if (!puedeCargarLineas(s, orden)) return [];
   return ESTADOS_ORDEN.filter((e) => e !== "entregada");
 }
+
+/** Botón "Marcar terminada" del panel: sólo si la orden sigue en curso. El server valida el permiso. */
+export function mostrarMarcarTerminada(estado: string): boolean {
+  return estado === "ingresada" || estado === "diagnostico" || estado === "reparacion";
+}

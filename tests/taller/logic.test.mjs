@@ -25,6 +25,7 @@ import {
   puedeVerOrdenComo,
   puedeEditarLineas,
   estadosPermitidos,
+  mostrarMarcarTerminada,
   estadoTareaDesdeCheck,
   checkDesdeEstadoTarea,
 } from "../../src/lib/taller/logic.ts";
@@ -320,4 +321,9 @@ test("estadosPermitidos: el mecánico asignado mueve la orden hasta Terminada, n
   assert.deepEqual(estadosPermitidos({ rol: "mecanico", userId: "m2" }, orden), []);
   assert.deepEqual(estadosPermitidos(mec1, { ...orden, estado: "entregada" }), []);
   assert.deepEqual(estadosPermitidos(admin, { estado: "entregada", mecanico_id: null }), ["ingresada", "diagnostico", "reparacion", "terminada", "entregada"]);
+});
+
+test("mostrarMarcarTerminada: sólo en órdenes todavía en curso", () => {
+  for (const e of ["ingresada", "diagnostico", "reparacion"]) assert.equal(mostrarMarcarTerminada(e), true, e);
+  for (const e of ["terminada", "entregada"]) assert.equal(mostrarMarcarTerminada(e), false, e);
 });
