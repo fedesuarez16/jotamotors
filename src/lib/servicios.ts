@@ -96,16 +96,31 @@ export function normalizar(s: string): string {
   return s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
 }
 
+/** Filtra opciones por todas las palabras escritas (en cualquier orden), en nombre o categoría. */
+export function buscarOpciones<T extends { nombre: string; categoria?: string | null }>(opciones: T[], q: string): T[] {
+  const palabras = normalizar(q).split(/\s+/).filter(Boolean);
+  if (palabras.length === 0) return opciones;
+  return opciones.filter((o) => {
+    const texto = normalizar(`${o.nombre} ${o.categoria ?? ""}`);
+    return palabras.every((p) => texto.includes(p));
+  });
+}
+
+/** Mismo nombre sin importar tildes, mayúsculas ni espacios repetidos. */
+export function mismoNombre(a: string, b: string): boolean {
+  const clave = (s: string) => normalizar(s).replace(/\s+/g, " ");
+  return clave(a) === clave(b);
+}
+
+export function existeNombre(opciones: { nombre: string }[], nombre: string): boolean {
+  return opciones.some((o) => mismoNombre(o.nombre, nombre));
+}
+
 /** Filtra por todas las palabras escritas (en cualquier orden), en servicio o categoría. */
 export function filtrarServicios(q: string): CategoriaServicio[] {
-  const palabras = normalizar(q).split(/\s+/).filter(Boolean);
-  if (palabras.length === 0) return CATALOGO_SERVICIOS;
   return CATALOGO_SERVICIOS.map(({ categoria, servicios }) => ({
     categoria,
-    servicios: servicios.filter((s) => {
-      const texto = normalizar(`${s} ${categoria}`);
-      return palabras.every((p) => texto.includes(p));
-    }),
+    servicios: buscarOpciones(servicios.map((nombre) => ({ nombre, categoria })), q).map((s) => s.nombre),
   })).filter((c) => c.servicios.length > 0);
 }
 

@@ -18,6 +18,7 @@ import {
   quitarServicioOrdenAction,
   setEstadoTareaAction,
 } from "../actions";
+import { Buscador, useCatalogoServicios } from "./Buscador";
 
 type R = { ok: boolean; error?: string };
 
@@ -291,6 +292,7 @@ function ServicioOrdenFila({ linea, pending, run }: { linea: ServicioOrdenAdmin;
 export function ServiciosAdmin({ ordenId, lineas, catalogo }: { ordenId: string; lineas: ServicioOrdenAdmin[]; catalogo: ServicioAdmin[] }) {
   const { pending, error, run } = useAccion();
   const activos = catalogo.filter((s) => s.activo);
+  const { catalogo: opciones, crear } = useCatalogoServicios(activos);
   const [serv, setServ] = useState("");
   const [cant, setCant] = useState("1");
   const [precio, setPrecio] = useState("");
@@ -331,23 +333,18 @@ export function ServiciosAdmin({ ordenId, lineas, catalogo }: { ordenId: string;
           });
         }}
       >
-        <select
-          aria-label="Servicio"
-          className="input min-h-11"
-          value={serv}
-          onChange={(e) => {
-            setServ(e.target.value);
-            const sv = activos.find((x) => x.id === e.target.value);
+        <Buscador
+          ariaLabel="Servicio"
+          opciones={opciones}
+          valor={serv}
+          onElegir={(id) => {
+            setServ(id);
+            const sv = activos.find((x) => x.id === id);
             setPrecio(sv ? String(sv.precio) : "");
           }}
-        >
-          <option value="">Agregar servicio del catálogo…</option>
-          {activos.map((sv) => (
-            <option key={sv.id} value={sv.id}>
-              {sv.nombre}
-            </option>
-          ))}
-        </select>
+          onCrear={crear}
+          placeholder="Buscá un servicio o escribí uno nuevo…"
+        />
         <input aria-label="Cantidad" className="input min-h-11" inputMode="decimal" value={cant} onChange={(e) => setCant(e.target.value)} />
         <input
           aria-label="Precio unitario"
@@ -437,23 +434,17 @@ export function ItemsAdmin({
           });
         }}
       >
-        <select
-          aria-label="Producto"
-          className="input min-h-11"
-          value={prod}
-          onChange={(e) => {
-            setProd(e.target.value);
-            const p = activos.find((x) => x.id === e.target.value);
+        <Buscador
+          ariaLabel="Producto"
+          opciones={activos.map((p) => ({ id: p.id, nombre: p.nombre, detalle: `stock ${formatCantidad(p.stock, p.unidad)}`, disabled: p.stock <= 0 }))}
+          valor={prod}
+          onElegir={(id) => {
+            setProd(id);
+            const p = activos.find((x) => x.id === id);
             setPrecio(p ? String(p.precio_venta) : "");
           }}
-        >
-          <option value="">Agregar producto del inventario…</option>
-          {activos.map((p) => (
-            <option key={p.id} value={p.id} disabled={p.stock <= 0}>
-              {p.nombre} — stock {formatCantidad(p.stock, p.unidad)}
-            </option>
-          ))}
-        </select>
+          placeholder="Buscá un repuesto o insumo…"
+        />
         <input aria-label="Cantidad" className="input min-h-11" inputMode="decimal" value={cant} onChange={(e) => setCant(e.target.value)} />
         <input
           aria-label="Precio unitario"

@@ -6,6 +6,7 @@ import { COMBUSTIBLE_OPCIONES, TESTIGOS, normalizarPatente } from "@/lib/taller/
 import type { ClienteResumen, Dano, Servicio, Testigo, TipoIngreso } from "@/lib/taller/types";
 import type { VehiculoConCliente } from "@/lib/taller/repo";
 import { buscarClientesTallerAction, buscarVehiculoAction, crearIngresoAction } from "../../actions";
+import { Buscador, useCatalogoServicios } from "../../_components/Buscador";
 import { DamageDiagram } from "../../_components/DamageDiagram";
 import { subirFoto } from "../../_components/fotos-client";
 
@@ -76,68 +77,19 @@ function ServicioSelector({
   value: string[];
   onChange: (ids: string[]) => void;
 }) {
-  const [q, setQ] = useState("");
-  const [open, setOpen] = useState(false);
-  const elegidos = new Set(value);
-  const term = q.trim().toLowerCase();
-  const disponibles = servicios.filter((s) => !elegidos.has(s.id) && (!term || s.nombre.toLowerCase().includes(term)));
-  const grupos = new Map<string, Servicio[]>();
-  for (const s of disponibles) {
-    const cat = s.categoria || "Otros";
-    grupos.set(cat, [...(grupos.get(cat) ?? []), s]);
-  }
-  const porId = new Map(servicios.map((s) => [s.id, s]));
-
-  if (servicios.length === 0) return <p className="text-sm text-zinc-500">No hay servicios activos en el catálogo.</p>;
+  const { catalogo, crear } = useCatalogoServicios(servicios);
+  const porId = new Map(catalogo.map((s) => [s.id, s]));
 
   return (
     <div className="flex flex-col gap-2">
-      <div className="relative">
-        <input
-          className="input min-h-11"
-          placeholder="Tocá para ver los servicios o buscá (ej: aceite, frenos)…"
-          value={q}
-          onChange={(e) => {
-            setQ(e.target.value);
-            setOpen(true);
-          }}
-          onFocus={() => setOpen(true)}
-          onBlur={() => setOpen(false)}
-          onKeyDown={(e) => {
-            if (e.key === "Escape") setOpen(false);
-            if (e.key === "Enter") e.preventDefault(); // no enviar el formulario
-          }}
-        />
-        {open && (
-          <ul
-            onMouseDown={(e) => e.preventDefault()} // evita el blur antes del click
-            className="absolute z-20 mt-1 max-h-72 w-full overflow-y-auto rounded-lg border border-zinc-200 bg-white py-1 shadow-lg"
-          >
-            {disponibles.length === 0 && <li className="px-3 py-2.5 text-sm text-zinc-400">Sin coincidencias.</li>}
-            {[...grupos].map(([cat, lista]) => (
-              <li key={cat}>
-                <p className="px-3 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-wider text-zinc-400">{cat}</p>
-                <ul>
-                  {lista.map((s) => (
-                    <li key={s.id}>
-                      <button
-                        type="button"
-                        className="flex min-h-11 w-full items-center px-3 text-left text-sm text-ink-900 hover:bg-zinc-50"
-                        onClick={() => {
-                          onChange([...value, s.id]);
-                          setQ("");
-                        }}
-                      >
-                        + {s.nombre}
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
+      <Buscador
+        id="servicios"
+        opciones={catalogo}
+        ocultas={value}
+        onElegir={(id) => onChange([...value, id])}
+        onCrear={crear}
+        placeholder="Buscá un servicio o escribí uno nuevo (ej: aceite, frenos)…"
+      />
       {value.length > 0 && (
         <ul className="flex flex-wrap gap-2">
           {value.map((id) => (
@@ -420,7 +372,7 @@ export function IngresoForm({ tipoInicial, servicios }: { tipoInicial: TipoIngre
           )}
         </div>
         <div>
-          <span className="label">Servicios a realizar</span>
+          <label className="label" htmlFor="servicios">Servicios a realizar</label>
           <ServicioSelector servicios={servicios} value={serviciosElegidos} onChange={setServiciosElegidos} />
         </div>
         <div>

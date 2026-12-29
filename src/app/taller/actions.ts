@@ -16,9 +16,11 @@ import {
   puedeEditarLineas,
   estadosPermitidos,
   validarIngreso,
+  validarServicio,
 } from "@/lib/taller/logic";
 import { mensajeError } from "@/lib/taller/errores";
-import type { ClienteResumen, IngresoInput } from "@/lib/taller/types";
+import { mismoNombre } from "@/lib/servicios";
+import type { ClienteResumen, IngresoInput, Servicio } from "@/lib/taller/types";
 
 export type ActionResult = { ok: true } | { ok: false; error: string };
 
@@ -48,6 +50,31 @@ export async function buscarClientesTallerAction(q: string): Promise<ClienteResu
   const s = await checkSession();
   if (!s.ok) return [];
   return buscarClientes(q);
+}
+
+/* ---------- Alta rápida de servicio desde el ingreso o la orden (admin y mecánico) ---------- */
+
+/** Entra al catálogo activo y a $0: el precio lo pone el admin. Si ya existe, devuelve el existente. */
+export async function crearServicioRapidoAction(
+  nombre: string
+): Promise<{ ok: true; servicio: Servicio } | { ok: false; error: string }> {
+  const s = await checkSession();
+  if (!s.ok) return s;
+  const v = validarServicio({ nombre: String(nombre ?? "").replace(/\s+/g, " "), precio: 0 });
+  if (!v.ok) return v;
+
+  const { data: actuales, error: leerErr } = await db().from("taller_servicios_sin_precio").select("id, nombre, categoria, activo");
+  if (leerErr) return { ok: false, error: mensajeError(leerErr) };
+  const iguales = ((actuales ?? []) as Servicio[]).filter((x) => mismoNombre(x.nombre, v.value.nombre));
+  const activo = iguales.find((x) => x.activo);
+  if (activo) return { ok: true, servicio: activo };
+  if (iguales.length) return { ok: false, error: "Ese servicio existe pero está desactivado: el administrador lo activa en Taller → Servicios" };
+
+  // Sin precio en el select: la respuesta también llega al mecánico.
+  const { data, error } = await db().from("taller_servicios").insert(v.value).select("id, nombre, categoria, activo").single();
+  if (error) return { ok: false, error: mensajeError(error) };
+  refrescar();
+  return { ok: true, servicio: data as Servicio };
 }
 
 /* ---------- Ingreso: crea cliente/vehículo si hace falta, ficha y orden ---------- */

@@ -11,6 +11,7 @@ import {
   quitarItemAction,
   quitarServicioOrdenAction,
 } from "../actions";
+import { Buscador, useCatalogoServicios } from "./Buscador";
 
 type R = { ok: boolean; error?: string };
 type Linea = { id: string; nombre: string; cantidad: number; unidad?: string; editable: boolean };
@@ -151,6 +152,7 @@ export function CargaMecanico({
   lineasItem: ItemMecanico[];
 }) {
   const { pending, error, run } = useAccion();
+  const { catalogo, crear } = useCatalogoServicios(servicios);
   const [serv, setServ] = useState("");
   const [servCant, setServCant] = useState("1");
   const [prod, setProd] = useState("");
@@ -189,14 +191,7 @@ export function CargaMecanico({
             }}
           >
             <label className="label" htmlFor="carga-servicio">Servicio realizado</label>
-            <select id="carga-servicio" className="input min-h-12 text-base" value={serv} onChange={(e) => setServ(e.target.value)}>
-              <option value="">Elegí un servicio…</option>
-              {servicios.map((sv) => (
-                <option key={sv.id} value={sv.id}>
-                  {sv.nombre}
-                </option>
-              ))}
-            </select>
+            <Buscador id="carga-servicio" opciones={catalogo} valor={serv} onElegir={setServ} onCrear={crear} placeholder="Buscá un servicio o escribí uno nuevo…" />
             <div className="grid grid-cols-[6rem_1fr] gap-2">
               <input aria-label="Cantidad de servicio" className="input min-h-12 text-base" inputMode="decimal" value={servCant} onChange={(e) => setServCant(e.target.value)} />
               <button type="submit" className="btn btn-primary min-h-12 text-base" disabled={pending || !serv}>
@@ -216,14 +211,13 @@ export function CargaMecanico({
             }}
           >
             <label className="label" htmlFor="carga-producto">Repuesto o insumo usado</label>
-            <select id="carga-producto" className="input min-h-12 text-base" value={prod} onChange={(e) => setProd(e.target.value)}>
-              <option value="">Elegí un producto…</option>
-              {productos.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.nombre} ({p.unidad})
-                </option>
-              ))}
-            </select>
+            <Buscador
+              id="carga-producto"
+              opciones={productos.map((p) => ({ id: p.id, nombre: p.nombre, detalle: p.unidad }))}
+              valor={prod}
+              onElegir={setProd}
+              placeholder="Buscá un repuesto o insumo…"
+            />
             <div className="grid grid-cols-[6rem_1fr] gap-2">
               <input
                 aria-label={seleccionado ? `Cantidad en ${seleccionado.unidad}` : "Cantidad de producto"}
