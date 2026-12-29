@@ -167,7 +167,7 @@ export async function getOrden(s: TallerSession, id: string): Promise<OrdenDetal
     });
     const { data: srv, error: srvErr } = await db()
       .from("taller_orden_servicios")
-      .select("id, servicio_id, cantidad, precio_unitario, agregado_por, servicio:taller_servicios(nombre)")
+      .select("id, servicio_id, cantidad, precio_unitario, agregado_por, realizado, servicio:taller_servicios(nombre)")
       .eq("orden_id", id)
       .order("created_at");
     if (srvErr) fail("No se pudieron leer los servicios", srvErr);
@@ -178,6 +178,7 @@ export async function getOrden(s: TallerSession, id: string): Promise<OrdenDetal
       cantidad: Number(r.cantidad),
       precio_unitario: Number(r.precio_unitario),
       agregado_por: (r.agregado_por as string) ?? null,
+      realizado: r.realizado === true,
     }));
     const mano_obra = Number(o.mano_obra ?? 0);
     return { ...base, vista: "admin", items, servicios, mano_obra, totales: calcularTotalesOrden(items, mano_obra, servicios) };
@@ -210,7 +211,7 @@ async function serviciosOrdenSinPrecio(ordenIds: string[]): Promise<(ServicioOrd
   if (ordenIds.length === 0) return [];
   const { data, error } = await db()
     .from("taller_orden_servicios_sin_precio")
-    .select("id, orden_id, servicio_id, servicio_nombre, cantidad, agregado_por")
+    .select("id, orden_id, servicio_id, servicio_nombre, cantidad, agregado_por, realizado")
     .in("orden_id", ordenIds)
     .order("created_at");
   if (error) fail("No se pudieron leer los servicios", error);

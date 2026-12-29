@@ -111,6 +111,7 @@ export interface ServicioOrdenMecanico {
   servicio_nombre: string;
   cantidad: number;
   agregado_por: string | null;
+  realizado: boolean;
 }
 
 export interface ServicioOrdenAdmin extends ServicioOrdenMecanico {

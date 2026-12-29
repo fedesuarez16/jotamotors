@@ -278,6 +278,7 @@ export function toServicioMecanico(row: {
   servicio_nombre: string;
   cantidad: number | string;
   agregado_por?: string | null;
+  realizado?: boolean | null;
 }): ServicioOrdenMecanico {
   return {
     id: row.id,
@@ -285,6 +286,7 @@ export function toServicioMecanico(row: {
     servicio_nombre: row.servicio_nombre,
     cantidad: Number(row.cantidad),
     agregado_por: row.agregado_por ?? null,
+    realizado: row.realizado === true,
   };
 }
 

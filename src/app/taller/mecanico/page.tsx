@@ -62,7 +62,8 @@ export default async function PanelMecanicoPage() {
                     <p className="eyebrow mb-1">Servicios e insumos</p>
                     <ul className="flex flex-wrap gap-1.5">
                       {g.servicios.map((sv) => (
-                        <li key={sv.id} className="rounded-md bg-brand-50 px-2.5 py-1 text-sm text-brand-700">
+                        <li key={sv.id} className={`rounded-md px-2.5 py-1 text-sm ${sv.realizado ? "bg-emerald-50 text-emerald-700" : "bg-brand-50 text-brand-700"}`}>
+                          {sv.realizado && "✓ "}
                           {sv.servicio_nombre} × {sv.cantidad.toLocaleString("es-CL")}
                         </li>
                       ))}

@@ -515,6 +515,16 @@ export async function cambiarCantidadServicioAction(lineaId: string, cantidad: s
   return cambiarCantidadLinea("taller_orden_servicios", lineaId, cantidad);
 }
 
+/** Checkbox "realizado" de un servicio: admin o el mecánico asignado, antes de entregar. */
+export async function setServicioRealizadoAction(lineaId: string, realizado: boolean): Promise<ActionResult> {
+  const l = await lineaEditable("taller_orden_servicios", lineaId);
+  if (!l.ok) return l;
+  const { error } = await db().from("taller_orden_servicios").update({ realizado: realizado === true }).eq("id", lineaId);
+  if (error) return { ok: false, error: mensajeError(error) };
+  refrescar(l.ordenId);
+  return { ok: true };
+}
+
 export async function quitarItemAction(itemId: string): Promise<ActionResult> {
   return quitarLinea("taller_orden_items", itemId);
 }

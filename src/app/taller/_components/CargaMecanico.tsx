@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useOptimistic, useState, useTransition } from "react";
 import { formatCantidad } from "@/lib/taller/logic";
 import type { ItemMecanico, ProductoSelector, Servicio, ServicioOrdenMecanico } from "@/lib/taller/types";
 import {
@@ -10,11 +10,12 @@ import {
   cambiarCantidadServicioAction,
   quitarItemAction,
   quitarServicioOrdenAction,
+  setServicioRealizadoAction,
 } from "../actions";
 import { Buscador, useCatalogoServicios } from "./Buscador";
 
 type R = { ok: boolean; error?: string };
-type Linea = { id: string; nombre: string; cantidad: number; unidad?: string; editable: boolean };
+type Linea = { id: string; nombre: string; cantidad: number; unidad?: string; editable: boolean; realizado?: boolean };
 
 function useAccion() {
   const [pending, start] = useTransition();
@@ -28,6 +29,40 @@ function useAccion() {
     });
   };
   return { pending, error, run };
+}
+
+/** Optimista: cambia al instante y vuelve atrás si el server rechaza. */
+function CheckRealizado({ l }: { l: Linea }) {
+  const [pending, start] = useTransition();
+  const [checked, setChecked] = useOptimistic(l.realizado === true);
+  const [error, setError] = useState<string | null>(null);
+  return (
+    <>
+      <label className="-my-1 flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center">
+        <input
+          type="checkbox"
+          className="h-7 w-7 cursor-pointer accent-emerald-600"
+          checked={checked}
+          disabled={pending || !l.editable}
+          aria-label={`Realizado: ${l.nombre}`}
+          onChange={(e) => {
+            const valor = e.target.checked;
+            setError(null);
+            start(async () => {
+              setChecked(valor);
+              try {
+                const r = await setServicioRealizadoAction(l.id, valor);
+                if (!r.ok) setError(r.error);
+              } catch {
+                setError("No se pudo guardar. Revisá la conexión y probá de nuevo.");
+              }
+            });
+          }}
+        />
+      </label>
+      {error && <span className="order-last w-full text-sm text-red-600">{error}</span>}
+    </>
+  );
 }
 
 function LineaFila({
@@ -56,7 +91,10 @@ function LineaFila({
   const btn = "flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-zinc-200 bg-white text-lg text-ink-900 disabled:opacity-40";
 
   return (
-    <li className="flex flex-wrap items-center gap-2 rounded-lg border border-zinc-100 bg-zinc-50 px-3 py-2 text-base text-ink-900">
+    <li
+      className={`flex flex-wrap items-center gap-2 rounded-lg border px-3 py-2 text-base text-ink-900 ${l.realizado ? "border-emerald-200 bg-emerald-50/50" : "border-zinc-100 bg-zinc-50"}`}
+    >
+      {l.realizado !== undefined && <CheckRealizado l={l} />}
       <span className="min-w-0 flex-1">
         {l.nombre}
         {!l.editable && <span className="text-zinc-500"> × {formatCantidad(l.cantidad, l.unidad ?? "")}</span>}
@@ -157,15 +195,24 @@ export function CargaMecanico({
   const [servCant, setServCant] = useState("1");
   const [prod, setProd] = useState("");
   const [prodCant, setProdCant] = useState("1");
+  // Con un solo servicio alcanza con el estado de la orden: los checks aparecen desde dos.
+  const conChecks = lineasServicio.length > 1;
+  const realizados = lineasServicio.filter((l) => l.realizado).length;
   const seleccionado = productos.find((p) => p.id === prod);
 
   return (
     <div id="cargar" className="flex flex-col gap-4">
       <Lista
-        titulo="Servicios"
+        titulo={conChecks ? `Servicios · ${realizados} de ${lineasServicio.length} realizados` : "Servicios"}
         vacio="Sin servicios cargados."
         pending={pending}
-        lineas={lineasServicio.map((l) => ({ id: l.id, nombre: l.servicio_nombre, cantidad: l.cantidad, editable: puedeCargar }))}
+        lineas={lineasServicio.map((l) => ({
+          id: l.id,
+          nombre: l.servicio_nombre,
+          cantidad: l.cantidad,
+          editable: puedeCargar,
+          realizado: conChecks ? l.realizado : undefined,
+        }))}
         onCantidad={(id, n) => run(() => cambiarCantidadServicioAction(id, n))}
         onQuitar={(id) => run(() => quitarServicioOrdenAction(id))}
       />

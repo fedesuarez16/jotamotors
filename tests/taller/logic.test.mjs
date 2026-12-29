@@ -234,8 +234,10 @@ test("toServicioMecanico deja sólo campos sin precio", () => {
     agregado_por: "m1",
     precio_unitario: 20000,
   });
-  assert.deepEqual(Object.keys(l).sort(), ["agregado_por", "cantidad", "id", "servicio_id", "servicio_nombre"]);
+  assert.deepEqual(Object.keys(l).sort(), ["agregado_por", "cantidad", "id", "realizado", "servicio_id", "servicio_nombre"]);
   assert.equal(l.cantidad, 1);
+  assert.equal(l.realizado, false);
+  assert.equal(toServicioMecanico({ ...l, realizado: true }).realizado, true);
   assert.equal(contieneClavesMonetarias(l), false);
 });
 

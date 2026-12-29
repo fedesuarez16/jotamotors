@@ -256,7 +256,10 @@ function ServicioOrdenFila({ linea, pending, run }: { linea: ServicioOrdenAdmin;
   const dirty = Number(cant.replace(",", ".")) !== linea.cantidad || Number(precio || 0) !== linea.precio_unitario;
   return (
     <tr>
-      <td className="font-medium text-ink-900">{linea.servicio_nombre}</td>
+      <td className="font-medium text-ink-900">
+        {linea.servicio_nombre}
+        {linea.realizado && <span className="block text-xs font-medium text-emerald-700">✓ Realizado</span>}
+      </td>
       <td className="text-right">
         <input aria-label="Cantidad" className="input min-h-11 w-20 text-right" inputMode="decimal" value={cant} onChange={(e) => setCant(e.target.value)} />
       </td>
